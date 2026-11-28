@@ -74,6 +74,12 @@ class SearchRegion {
     double estimate_points(int K, int sub) const {
         return std::ldexp(estimate_points(K), -2 * sub);
     }
+    // estimate_points(K, sub) at the thickness along the target the walk encloses, for its time.
+    // Below eps ~ 1e-7 estimate_points() counts the box at the floored half-width, while the
+    // double-double dome holds the cap's own thickness, up to 1e2 times thinner at eps = 1e-8.
+    double estimate_walk_points(int K, int sub) const {
+        return walk_share_ * estimate_points(K, sub);
+    }
     int first_level(int L) const;
 
     // Minimum leaf dot product with the target; a margin below the cap keeps
@@ -112,6 +118,7 @@ class SearchRegion {
     double cap_volume_;  // the box's volume prod(2 h), which the estimates count in
     CapEllipsoid cap_;   // the walk's ellipsoid around the cap
     std::optional<PreciseCap> precise_cap_;  // in its place below eps ~ 3.5e-7
+    double walk_share_;  // the walk's thickness along the target over the box's, at most 1
     double s_min_;
 };
 

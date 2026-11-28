@@ -173,8 +173,10 @@ LevelSearch::Result LevelSearch::run(const Unitary& V, const ScaleScan::Progress
             const std::optional<double> bound =
                 split_scale_bound(gateset, price_, level_at(y, L).K);
             if (bound && *bound >= static_cast<double>(best)) break;
-            const double seconds =
-                det_classes * (walk_seconds(at->est) + prefix_setups[p].seconds(at->remainder.sub));
+            const double walk_est =
+                enumerator.region().estimate_walk_points(at->remainder.K, at->remainder.sub);
+            const double seconds = det_classes * (walk_seconds(walk_est) +
+                                                  prefix_setups[p].seconds(at->remainder.sub));
             const double v = gain->split(cov, {{p, depth[p], y}}, best) - rates.split * seconds;
             if (v > (pick ? pick->value : 0.0)) pick = Walk{p, y, seconds, v};
         }
@@ -189,7 +191,9 @@ LevelSearch::Result LevelSearch::run(const Unitary& V, const ScaleScan::Progress
             if (scan_.scale_lower_bound(K) >= static_cast<double>(best)) break;
             const double est = enumerator.estimate_points(K, sub);
             if (est > scan_budget) break;
-            const double seconds = det_classes * (walk_seconds(est) + scan_setups.seconds(sub));
+            const double walk_est = enumerator.region().estimate_walk_points(K, sub);
+            const double seconds =
+                det_classes * (walk_seconds(walk_est) + scan_setups.seconds(sub));
             const double v = gain->scan(cov, a, depth, best) - rates.scan * seconds;
             if (v > scan_value) {
                 scan_value = v;

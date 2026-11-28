@@ -292,6 +292,11 @@ SearchRegion::SearchRegion(double epsilon, GateSet gateset)
     cap_ = smallest_cap_ellipsoid(epsilon, s_, half_along_);
     // where the pads make the dome not the smallest, the set-up is in double-double instead
     if (volume(cap_) < volume(dome_ellipsoid(epsilon, s_))) precise_cap_ = precise_dome(epsilon);
+    // where half_along_ is floored, the double-double dome walks the cap's own thickness: its
+    // semi-axis along v is 0.8 of it (precise_dome()), the box's thickness 2 half_along_
+    walk_share_ = precise_cap_ && (1.0 - s_) / 2 < kHalfAlongFloor
+                      ? precise_cap_->along / (1.6 * half_along_)
+                      : 1.0;
     // 5% of the cap thickness, at least 1e-13: the leaf dot product rounds by
     // <= ~1.6e-14, so no element within epsilon is dropped
     s_min_ = s_ - std::max(0.05 * (1.0 - s_), 1e-13);
