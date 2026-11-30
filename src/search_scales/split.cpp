@@ -16,7 +16,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <limits>
 #include <map>
 #include <memory>
 #include <numeric>
@@ -90,6 +89,100 @@ SearchLog composite_log(int scale, int prefix_scale, double seconds, double esti
     e.best_cost = best_cost;
     return e;
 }
+
+// The cost of the cheaper of two answers; none without either.
+std::optional<int64_t> cheaper_cost(const std::optional<Enumerator::Hit>& a,
+                                    const std::optional<Enumerator::Hit>& b) {
+    if (!a) return b ? std::optional<int64_t>(b->cost.value) : std::nullopt;
+    if (!b) return a->cost.value;
+    return std::min(a->cost.value, b->cost.value);
+}
+
+// A prefix set the model rule may walk: its coverage phi (split_coverage) and its remainder
+// problems around the target.
+struct ModelCandidate {
+    const PrefixSet* set;
+    std::array<double, 3> phi;
+    std::vector<Enumerator::Problem> problems;
+};
+
+// The model rule's candidates: the first set of each prefix scale k >= 2 that holds prefixes,
+// by increasing k.
+std::vector<ModelCandidate> model_candidates(const PrefixSets& sets, const GateSet& gateset,
+                                             const Price& price, const Unitary& V) {
+    std::vector<ModelCandidate> out;
+    std::set<int> scales_seen;
+    for (const auto& set : sets) {
+        if (set->scale < 2 || set->prefixes.empty() || !scales_seen.insert(set->scale).second)
+            continue;
+        out.push_back(
+            {set.get(),
+             split_coverage(gateset, price, set->scale, static_cast<int64_t>(set->prefixes.size())),
+             remainders(*set, V, GateSet::kDeterminantClasses)});
+    }
+    std::sort(out.begin(), out.end(), [](const ModelCandidate& a, const ModelCandidate& b) {
+        return a.set->scale < b.set->scale;
+    });
+    return out;
+}
+
+// The candidate the model rule walks at a composite scale, and its value.
+struct ModelPick {
+    const ModelCandidate* candidate;
+    double value;
+};
+
+// The model rule's value of walking composite scale Kc on every prefix of a candidate, past the
+// scan's last full scale L (PrefixSplit::run_model).
+class ModelPricing {
+  public:
+    ModelPricing(const StoppingModel& model, const Enumerator& enumerator, double point_budget,
+                 double rate, int L)
+        : model_(model),
+          enumerator_(enumerator),
+          time_(time_model(enumerator.gateset())),
+          point_budget_(point_budget),
+          rate_(rate),
+          L_(L) {}
+
+    // The candidate of largest value at Kc, the first on a tie, among those with a remainder
+    // (scale <= Kc) within the point budget; none without one. `best`: the cost to beat.
+    std::optional<ModelPick> most_valuable(int Kc, const std::vector<ModelCandidate>& candidates,
+                                           std::optional<int64_t> best) const {
+        std::optional<ModelPick> pick;
+        for (const ModelCandidate& c : candidates) {
+            const int remainder = Kc - c.set->scale;
+            if (remainder < 0) continue;
+            const double work =
+                static_cast<double>(c.problems.size()) * enumerator_.estimate_points(remainder);
+            if (work > point_budget_) continue;
+            const double v = value(Kc, c, best);
+            if (!pick || v > pick->value) pick = ModelPick{&c, v};
+        }
+        return pick;
+    }
+
+  private:
+    // Predicted seconds: per problem, the time model's overhead plus est(Kc - k) points at its
+    // throughput.
+    double seconds(int Kc, const ModelCandidate& c) const {
+        return static_cast<double>(c.problems.size()) *
+               (time_.split_overhead +
+                enumerator_.estimate_points(Kc - c.set->scale) / time_.split_throughput);
+    }
+    // With an answer of cost `best` in hand, the expected saving less the rate times the
+    // seconds; without one, the chance of a hit per second.
+    double value(int Kc, const ModelCandidate& c, std::optional<int64_t> best) const {
+        if (best) return model_.split_saving(Kc, c.phi, *best, L_) - rate_ * seconds(Kc, c);
+        return model_.split_p_cheaper(Kc, c.phi, model_.cost_cap() + 1, L_) / seconds(Kc, c);
+    }
+
+    const StoppingModel& model_;
+    const Enumerator& enumerator_;
+    const TimeModel& time_;
+    double point_budget_, rate_;
+    int L_;
+};
 
 }  // namespace
 
@@ -256,85 +349,49 @@ PrefixSplit::Composite PrefixSplit::walk_composite(const PrefixSet& set,
 PrefixSplit::Result PrefixSplit::run_model(const Unitary& V, const StoppingModel& model,
                                            const ScaleScan::Result& scan, double rate,
                                            bool walk_first) {
-    for (; copied_ < sets_.size(); ++copied_) sets_[copied_] = own_copy(sets_[copied_]);
+    copy_extra_sets();
     Result out;
-    const GateSet& gateset = enumerator_.gateset();
-    const int det_classes = GateSet::kDeterminantClasses;
-    // Candidates: the first set of each prefix scale k >= 2, sorted by k.
-    struct Candidate {
-        const PrefixSet* set;
-        std::array<double, 3> phi;
-        std::vector<Enumerator::Problem> problems;
-    };
-    std::vector<Candidate> candidates;
-    std::set<int> scales_seen;
-    for (size_t i = 0; i < sets_.size(); ++i) {
-        const PrefixSet& set = *sets_[i];
-        if (set.scale < 2 || set.prefixes.empty() || !scales_seen.insert(set.scale).second)
-            continue;
-        candidates.push_back({&set,
-                              split_coverage(gateset, model.price(), set.scale,
-                                             static_cast<int64_t>(set.prefixes.size())),
-                              remainders(set, V, det_classes)});
-    }
-    std::sort(candidates.begin(), candidates.end(),
-              [](const Candidate& a, const Candidate& b) { return a.set->scale < b.set->scale; });
+    const std::vector<ModelCandidate> candidates =
+        model_candidates(sets_, enumerator_.gateset(), model.price(), V);
+    if (candidates.empty()) return out;
     const int L = scan.last_full_scale ? *scan.last_full_scale : model.start() - 1;
-    std::optional<int64_t> best;
-    if (scan.best) best = scan.best->cost.value;
+    const ModelPricing pricing(model, enumerator_, settings_.point_budget, rate, L);
     const Vec4 target = su2_vector(V);
-    const TimeModel& time = time_model(gateset);
-    const double a = time.split_overhead;
-    const double theta = time.split_throughput;
-    const auto seconds = [&](int Kc, const Candidate& c) {
-        return static_cast<double>(c.problems.size()) *
-               (a + enumerator_.estimate_points(Kc - c.set->scale) / theta);
-    };
-    // Returns the best-value candidate at Kc and its value (-1: none within
-    // budget; `shallow`: none deep enough yet). With no answer yet, picks the
-    // highest hit chance per second instead.
-    const auto pick = [&](int Kc, bool& shallow) {
-        std::pair<int, double> choice{-1, -std::numeric_limits<double>::infinity()};
-        shallow = true;
-        for (size_t i = 0; i < candidates.size(); ++i) {
-            const Candidate& c = candidates[i];
-            if (Kc - c.set->scale < 0) continue;
-            shallow = false;
-            const double work = static_cast<double>(c.problems.size()) *
-                                enumerator_.estimate_points(Kc - c.set->scale);
-            if (work > settings_.point_budget) continue;
-            const double v =
-                best ? model.split_saving(Kc, c.phi, *best, L) - rate * seconds(Kc, c)
-                     : model.split_p_cheaper(Kc, c.phi, model.cost_cap() + 1, L) / seconds(Kc, c);
-            if (choice.first < 0 || v > choice.second) choice = {static_cast<int>(i), v};
-        }
-        return choice;
-    };
-    bool first = true;
-    for (int Kc = L + 1; Kc <= L + 1 + kSplitScaleGuard; ++Kc) {
+    // the first composite scale past the scan's with a remainder, that of the shallowest set
+    const int from = std::max(L + 1, candidates.front().set->scale);
+    for (int Kc = from; Kc <= L + 1 + kSplitScaleGuard; ++Kc) {
+        const std::optional<int64_t> best = cheaper_cost(scan.best, out.best);
         // proved: nothing past the scan's scales is cheaper
         if (best && model.c_int(L + 1) >= *best) break;
-        bool shallow = false;
-        const auto [chosen, value] = pick(Kc, shallow);
-        if (chosen < 0) {
-            if (shallow) continue;
-            break;
-        }
-        if (best && !(first && walk_first) && !(value > 0.0)) break;
-        first = false;
-        const Candidate& c = candidates[static_cast<size_t>(chosen)];
-        const int k = c.set->scale;
-        const double composite_start = steady_seconds();
-        const double walks = static_cast<double>(c.problems.size());
-        const Composite composite =
-            walk_composite(*c.set, c.problems, target, Kc, leaf_cap(settings_.point_budget, walks),
-                           out.best, first_prefixes(c.set->prefixes.size()));
-        if (out.best && (!best || out.best->cost.value < *best)) best = out.best->cost.value;
-        const double spent = steady_seconds() - composite_start;
-        out.log.push_back(composite_log(Kc, k, spent, walks * enumerator_.estimate_points(Kc - k),
-                                        composite.visited, best));
+        const std::optional<ModelPick> pick = pricing.most_valuable(Kc, candidates, best);
+        if (!pick) break;  // every set over the point budget
+        // with an answer in hand, only a scale worth its time, or the first under walk_first
+        const bool forced = walk_first && Kc == from;
+        if (best && !forced && !(pick->value > 0.0)) break;
+        const ModelCandidate& c = *pick->candidate;
+        out.log.push_back(walk_scale(*c.set, c.problems, target, Kc, out.best));
+        count_other(out.log.back(), scan.best);
     }
     return out;
+}
+
+SearchLog PrefixSplit::walk_scale(const PrefixSet& set,
+                                  const std::vector<Enumerator::Problem>& problems,
+                                  const Vec4& target, int K, std::optional<Enumerator::Hit>& best) {
+    const int k = set.scale;
+    const double walks = static_cast<double>(problems.size());
+    const double start = steady_seconds();
+    const Composite c =
+        walk_composite(set, problems, target, K, leaf_cap(settings_.point_budget, walks), best,
+                       first_prefixes(set.prefixes.size()));
+    const double spent = steady_seconds() - start;
+    const std::optional<int64_t> cost =
+        best ? std::optional<int64_t>(best->cost.value) : std::nullopt;
+    return composite_log(K, k, spent, walks * enumerator_.estimate_points(K - k), c.visited, cost);
+}
+
+void PrefixSplit::copy_extra_sets() {
+    for (; copied_ < sets_.size(); ++copied_) sets_[copied_] = own_copy(sets_[copied_]);
 }
 
 }  // namespace quicksynth

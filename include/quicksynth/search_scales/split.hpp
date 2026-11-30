@@ -137,6 +137,14 @@ class PrefixSplit {
                              const Vec4& target, int K, int64_t leaf_cap,
                              std::optional<Enumerator::Hit>& best,
                              const std::vector<size_t>& prefixes, int sub = 0);
+    // Walks composite scale K on every prefix of `set`, whose remainder problems are
+    // `problems`, each walk capped at its share of the point budget. Keeps the first cheapest
+    // P R within epsilon in `best`; returns the walks' log entry.
+    SearchLog walk_scale(const PrefixSet& set, const std::vector<Enumerator::Problem>& problems,
+                         const Vec4& target, int K, std::optional<Enumerator::Hit>& best);
+
+    // Copies the extra sets into the split's memory on the first call (split_sets()).
+    void copy_extra_sets();
 
     double epsilon_;
     Price price_;
