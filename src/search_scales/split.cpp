@@ -218,7 +218,6 @@ PrefixSplit::Result PrefixSplit::run_one(const Unitary& V, const PrefixSet& set,
     // with no prefixes the budget test below never stops the loop
     if (prefixes.empty()) return out;
     const int k = set.scale;
-    const GateSet& gateset = enumerator_.gateset();
     const int det_classes = GateSet::kDeterminantClasses;
     const int64_t walks = static_cast<int64_t>(det_classes) * static_cast<int64_t>(prefixes.size());
     // Per-walk leaf cap bounds work where a rotated region's volume estimate is
@@ -227,30 +226,21 @@ PrefixSplit::Result PrefixSplit::run_one(const Unitary& V, const PrefixSet& set,
         leaf_cap(settings_.point_budget, static_cast<double>(std::max<int64_t>(walks, 1)));
     // composite level l = L K' - sub' of scale K'; its remainder is level l - L k
     const int L = settings_.levels;
-    int l =
+    const int start =
         first ? *first : (L == 1 ? enumerator_.first_scale() : enumerator_.region().first_level(L));
-    const int l_max = l + L * kSplitScaleGuard;
+    const int l_max = start + L * kSplitScaleGuard;
     const Vec4 target = su2_vector(V);
+    // construct the problem P^{-1} V
     const std::vector<Enumerator::Problem> problems = remainders(set, V, det_classes);
-    int after_hit = 0;
-    bool hit = false;
-    for (;; ++l) {
-        if (l_max < l) break;
-        const LatticeLevel remainder = level_at(std::max(l - L * k, 0), L);
+    std::optional<int> first_hit;  // the first level that found an element within epsilon
+    // levels below L k have no remainder
+    for (int l = std::max(start, L * k); l <= l_max; ++l) {
+        const LatticeLevel remainder = level_at(l - L * k, L);
         const double est = enumerator_.estimate_points(remainder.K, remainder.sub);
-        if (static_cast<double>(walks) * est > settings_.point_budget) break;
-        if (l - L * k < 0) continue;
-        // Levels ascend, so stop once the bound at the scale K reached the best cost.
-        const int K = level_at(l, L).K;
-        const std::optional<double> bound = split_scale_bound(gateset, price_, K);
-        if (out.best && bound && *bound >= static_cast<double>(out.best->cost.value)) break;
-        if (settings_.incumbent && bound && *bound >= static_cast<double>(*settings_.incumbent))
-            break;
+        if (stops_before(l, static_cast<double>(walks) * est, out.best)) break;
         if (out.best && (!best_cost || out.best->cost.value < *best_cost))
             best_cost = out.best->cost.value;
-        size_t walked = prefixes.size();
-        if (settings_.rate && best_cost)
-            walked = affordable_prefixes(est, prefixes.size(), *best_cost);
+        const size_t walked = affordable_prefixes(est, prefixes.size(), best_cost);
         if (walked == 0) break;
         const size_t count = walked * static_cast<size_t>(det_classes);
         const double composite_start = steady_seconds();
@@ -261,11 +251,24 @@ PrefixSplit::Result PrefixSplit::run_one(const Unitary& V, const PrefixSet& set,
             out.best ? std::optional<int64_t>(out.best->cost.value) : std::nullopt;
         out.log.push_back(composite_log(remainder.K + k, k, spent, static_cast<double>(count) * est,
                                         c.visited, best, remainder.sub));
+        // a level the rate rule walks in part is the last
         if (walked < prefixes.size()) break;
-        hit = hit || c.found;
-        if (hit && ++after_hit >= scales) break;
+        if (c.found && !first_hit) first_hit = l;
+        // `scales` levels walked from the first hit
+        if (first_hit && l - *first_hit + 1 >= scales) break;
     }
     return out;
+}
+
+bool PrefixSplit::stops_before(int l, double points,
+                               const std::optional<Enumerator::Hit>& best) const {
+    if (points > settings_.point_budget) return true;
+    // Levels ascend, so stop once the bound at the scale K reached the best cost.
+    const int K = level_at(l, settings_.levels).K;
+    const std::optional<double> bound = split_scale_bound(enumerator_.gateset(), price_, K);
+    if (!bound) return false;
+    if (best && *bound >= static_cast<double>(best->cost.value)) return true;
+    return settings_.incumbent && *bound >= static_cast<double>(*settings_.incumbent);
 }
 
 PrefixSplit::Prefixed PrefixSplit::prefixed(const Unitary& V, size_t set) const {
@@ -300,12 +303,14 @@ SearchLog PrefixSplit::walk_level(const Prefixed& p, int l, const std::vector<si
                          at.remainder.sub);
 }
 
-size_t PrefixSplit::affordable_prefixes(double est, size_t prefixes, int64_t best_cost) const {
+size_t PrefixSplit::affordable_prefixes(double est, size_t prefixes,
+                                        std::optional<int64_t> best_cost) const {
+    if (!settings_.rate || !best_cost) return prefixes;
     const TimeModel& time = time_model(enumerator_.gateset());
     // time allowance kScaleSaving x best / rate over the time model's per-prefix time
     const double per_prefix =
         GateSet::kDeterminantClasses * (time.split_overhead + est / time.split_throughput);
-    const double allowance = kScaleSaving * static_cast<double>(best_cost) / *settings_.rate;
+    const double allowance = kScaleSaving * static_cast<double>(*best_cost) / *settings_.rate;
     if (allowance > static_cast<double>(prefixes) * per_prefix) return prefixes;
     if (!settings_.partial) return 0;
     return std::min(prefixes, static_cast<size_t>(allowance / per_prefix));

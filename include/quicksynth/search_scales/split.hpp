@@ -120,10 +120,15 @@ class PrefixSplit {
   private:
     Result run_one(const Unitary& V, const PrefixSet& set, int scales, std::optional<int> first,
                    std::optional<int64_t> best_cost);
+    // Whether run_one stops before composite level l, whose walks enclose `points` estimated
+    // points in all: they exceed the point budget, or the scale bound at l's scale reaches the
+    // cost of `best`, the split's answer, or the incumbent. Levels ascend, so no later level is
+    // walked either.
+    bool stops_before(int l, double points, const std::optional<Enumerator::Hit>& best) const;
 
-    // Prefixes of `prefixes` the rate rule affords per walk of `est` points: all, a
-    // part (partial), or none.
-    size_t affordable_prefixes(double est, size_t prefixes, int64_t best_cost) const;
+    // Prefixes of `prefixes` the rate rule affords per walk of `est` points with `best_cost`
+    // to beat: all, a part (partial), or none. All without the rate rule or a cost to beat.
+    size_t affordable_prefixes(double est, size_t prefixes, std::optional<int64_t> best_cost) const;
 
     struct Composite {
         bool found = false;
