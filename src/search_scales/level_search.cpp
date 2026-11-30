@@ -96,22 +96,28 @@ LevelSearch::Result LevelSearch::run(const Unitary& V, const ScaleScan::Progress
         return std::move(out);
     };
 
+    // The budgets and prices count the points a walk encloses (estimate_walk_points()); the
+    // logs keep estimate_points().
+    const SearchRegion& region = enumerator.region();
+    const auto walk_points = [&](const PrefixSplit::Level& at) {
+        return region.estimate_walk_points(at.remainder.K, at.remainder.sub);
+    };
+
     // Whether the split leaves out level y before the first answer: its set-ups
     // take longer than its walks and the next level, which holds its elements,
     // stays a factor kSkipHeadroom under the split budget.
     const auto setup_bound = [&](int y, const PrefixSplit::Level& at) {
-        if (!(split_setups.seconds(at.remainder.sub) > walk_seconds(at.est))) return false;
+        if (!(split_setups.seconds(at.remainder.sub) > walk_seconds(walk_points(at)))) return false;
         const std::optional<PrefixSplit::Level> next = split_->level(*prefixed, y + 1);
-        return next && !(next->walks * next->est * kSkipHeadroom > split_budget);
+        return next && !(next->walks * walk_points(*next) * kSkipHeadroom > split_budget);
     };
 
     // Before the first answer: the scan's levels in order.
-    const int first = enumerator.region().first_level(L);
+    const int first = region.first_level(L);
     for (int l = first;; ++l) {
         const auto [K, sub] = level_at(l, L);
-        const double est = enumerator.estimate_points(K, sub);
-        if (est > scan_budget) break;
-        walk_scan(l, est);
+        if (region.estimate_walk_points(K, sub) > scan_budget) break;
+        walk_scan(l, enumerator.estimate_points(K, sub));
         if (scan.best) break;
     }
     int cov = scan.last_level.value_or(first - 1);  // the scan's last level
@@ -125,7 +131,7 @@ LevelSearch::Result LevelSearch::run(const Unitary& V, const ScaleScan::Progress
         for (int y = cov + 1; !prefixed->problems.empty() && y <= cov + L * kSplitScaleGuard; ++y) {
             const std::optional<PrefixSplit::Level> at = split_->level(*prefixed, y);
             if (!at) continue;
-            if (at->walks * at->est > split_budget) break;
+            if (at->walks * walk_points(*at) > split_budget) break;
             if (settings_.skip_setup_levels && setup_bound(y, *at)) continue;
             split_setups.built(walk_split(y, every_prefix(*prefixed)));
             scov = y;
@@ -169,12 +175,11 @@ LevelSearch::Result LevelSearch::run(const Unitary& V, const ScaleScan::Progress
         for (int y = lo + 1; y <= lo + L * kSplitScaleGuard; ++y) {
             const std::optional<PrefixSplit::Level> at = split_->level(*prefixed, y);
             if (!at) continue;
-            if (at->walks * at->est > split_budget) break;
+            const double walk_est = walk_points(*at);
+            if (at->walks * walk_est > split_budget) break;
             const std::optional<double> bound =
                 split_scale_bound(gateset, price_, level_at(y, L).K);
             if (bound && *bound >= static_cast<double>(best)) break;
-            const double walk_est =
-                enumerator.region().estimate_walk_points(at->remainder.K, at->remainder.sub);
             const double seconds = det_classes * (walk_seconds(walk_est) +
                                                   prefix_setups[p].seconds(at->remainder.sub));
             const double v = gain->split(cov, {{p, depth[p], y}}, best) - rates.split * seconds;
@@ -190,8 +195,8 @@ LevelSearch::Result LevelSearch::run(const Unitary& V, const ScaleScan::Progress
             const auto [K, sub] = level_at(a, L);
             if (scan_.scale_lower_bound(K) >= static_cast<double>(best)) break;
             const double est = enumerator.estimate_points(K, sub);
-            if (est > scan_budget) break;
-            const double walk_est = enumerator.region().estimate_walk_points(K, sub);
+            const double walk_est = region.estimate_walk_points(K, sub);
+            if (walk_est > scan_budget) break;
             const double seconds =
                 det_classes * (walk_seconds(walk_est) + scan_setups.seconds(sub));
             const double v = gain->scan(cov, a, depth, best) - rates.scan * seconds;

@@ -74,7 +74,8 @@ class SearchRegion {
     double estimate_points(int K, int sub) const {
         return std::ldexp(estimate_points(K), -2 * sub);
     }
-    // estimate_points(K, sub) at the thickness along the target the walk encloses, for its time.
+    // estimate_points(K, sub) at the thickness along the target the walk encloses, for its time
+    // and LevelSearch's point budgets.
     // Below eps ~ 1e-7 estimate_points() counts the box at the floored half-width, while the
     // double-double dome holds the cap's own thickness, up to 1e2 times thinner at eps = 1e-8.
     double estimate_walk_points(int K, int sub) const {

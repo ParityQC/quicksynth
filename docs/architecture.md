@@ -212,7 +212,7 @@ core's.
 | `prefix_scale_for`, `split_budget_for` | 2, 3e7; below 1e-7: 3 (Clifford+T 4, 6 below 1e-8), 3e8 | stage 1's prefix scale and split budget | `search_scales/scan_then_split.cpp` |
 | `kDeeperLastBudget` | 1.5e10 | last split budget, Clifford+T below 1e-8 | `policy.hpp` |
 | `kDefaultRate`, `kFastRate` | 0.3, 3 per second | the rate rule, default and `fast` | `search_scales/stopping_rule.hpp` |
-| `kFineDefaultRate`, `kFineFastRate` | 0.3, 24 per second | LevelSearch's rate, default and `fast` | `search_scales/stopping_rule.hpp` |
+| `kFineDefaultRate`, `fine_fast_rate` | 0.3; 35 per second, 15 from 4e-8 up to 1e-7 | LevelSearch's rate, default and `fast` | `search_scales/stopping_rule.hpp` |
 | `kExtraScales`, `kPointBudget` | 2, 3e6 | scales past the first answer, points per scan walk | `search_scales/scan.hpp` |
 | `kSplitPointBudget` | 3e7 | the split's budget for ε >= 1e-7 | `search_scales/split.hpp` |
 | `rotation_tolerance` | 1e-2 | stage 0's off-axis allowance, in units of ε | `synthesise.hpp` (`Settings`) |

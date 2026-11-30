@@ -149,7 +149,7 @@ ScanThenSplit::Settings QuickSynth::first_stage(double epsilon, bool fallback) c
         out.scan.rate = kFastRate;
         out.split_rate = kFastRate;
     }
-    out.level_search_rate = s.fast ? kFineFastRate : kFineDefaultRate;
+    out.level_search_rate = s.fast ? fine_fast_rate(epsilon) : kFineDefaultRate;
     if (s.rate) {
         out.scan.rate = *s.rate;
         out.split_rate = *s.rate;

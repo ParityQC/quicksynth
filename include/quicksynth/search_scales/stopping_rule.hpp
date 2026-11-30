@@ -64,10 +64,21 @@ constexpr double kDefaultRate = 0.3;
 constexpr double kFastRate = 3.0;
 
 // Fast setting with finer levels on Clifford+sqrt(T): LevelSearch's rate (level
-// gain over walk_seconds). Chosen for the per-prefix split on 40 Haar targets at
-// 1e-6, 1e-7 and 1e-8: no dearer on average than the level-wide split at 6, which
-// matched kFastRate on whole scales, in 4% less CPU time at 1e-6 and 36% at 1e-7.
-constexpr double kFineFastRate = 24.0;
+// gain over walk_seconds), fine_fast_rate(epsilon). Chosen for the per-prefix split
+// on 200 Haar targets at 31 epsilon from 1e-5 to 1e-8 against the level-wide split's
+// fast setting: within 0.1 T of its mean cost at every epsilon but 1e-5, where no rate
+// is, in 0.40x its CPU time. kFineFastRate, and kFineFastDipRate from kFineFastDipFrom
+// up to kFineFastDipTo, where the scan's walk budget lets it answer first at a dearer
+// level and the level-wide split walked more past its first answer.
+constexpr double kFineFastRate = 35.0;
+constexpr double kFineFastDipRate = 15.0;
+constexpr double kFineFastDipFrom = 4e-8;
+constexpr double kFineFastDipTo = 1e-7;
+
+constexpr double fine_fast_rate(double epsilon) {
+    return epsilon >= kFineFastDipFrom && epsilon < kFineFastDipTo ? kFineFastDipRate
+                                                                   : kFineFastRate;
+}
 
 // Finer levels without fast: LevelSearch's rate. Chosen for the per-prefix split on
 // 40 Haar targets at 1e-6, 1e-7 and 1e-8: the mean cost of the level-wide split at
