@@ -210,7 +210,7 @@ core's.
 | `kDeepEpsilon` | 1e-7 | below it, deeper prefixes and larger budgets | `search_scales/scan_then_split.hpp` |
 | `kDeeperEpsilon` | 1e-8 | below it, Clifford+T splits on every coset | `search_scales/scan_then_split.hpp` |
 | `prefix_scale_for`, `split_budget_for` | 2, 3e7; below 1e-7: 3 (Clifford+T 4, 6 below 1e-8), 3e8 | stage 1's prefix scale and split budget | `search_scales/scan_then_split.cpp` |
-| `kDeeperLastBudget` | 1.5e10 | last split budget, Clifford+T below 1e-8 | `policy.hpp` |
+| `kDeeperLastBudget` | 2.4e11 | last split budget, Clifford+T below 1e-8 | `policy.hpp` |
 | `kDefaultRate`, `kFastRate` | 0.3, 3 per second | the rate rule, default and `fast` | `search_scales/stopping_rule.hpp` |
 | `kFineDefaultRate`, `kFineFastRate` | 0.2, 6 per second | LevelSearch's rate, default and `fast` | `search_scales/stopping_rule.hpp` |
 | `kExtraScales`, `kPointBudget` | 2, 3e6 | scales past the first answer, points per scan walk | `search_scales/scan.hpp` |
@@ -268,12 +268,19 @@ runs with larger budgets and deeper prefixes. Most calls answer in the first.
 | Stage | Prefix scale | Prefixes | Split budget | Scan point budget |
 | --- | --- | --- | --- | --- |
 | 1 | `prefix_scale_for(ε)` | 600 (all on Clifford+T below 1e-8) | `split_budget_for(ε)` | 3e6, or `point_budget` |
-| 2 ... | each deeper scale up to 4 (on Clifford+T 5 below 1e-7, 7 below 1e-8) | all | 3e8 | 3e6 |
-| last | `prefix_scale_for(ε)` (8 on Clifford+T below 1e-8) | all | 3e9 (1.5e10 on Clifford+T below 1e-8) | 1e9 |
+| 2 ... | each deeper scale up to 4 (on Clifford+T 5 below 1e-7, none below 1e-8) | all | 3e8 | 3e6 |
+| last | `prefix_scale_for(ε)` | all | 3e9 (2.4e11 on Clifford+T below 1e-8) | 1e9 |
 
-A call has 4 stages for ε >= 1e-7 and 3 below. Each stage splits with the
+A call has 4 stages for ε >= 1e-7 and 3 below, 2 on Clifford+T below 1e-8.
+There the walks cost mostly their fixed time, not their points, so the last
+stage keeps scale 6 at a budget 16 times larger rather than taking the 98304
+cosets of scale 8. Each stage splits with the
 prefix sets of its scale and every shallower one, except on Clifford+T below
-1e-8, where it takes only its own scale's cosets. Each stage:
+1e-8, where it takes only its own scale's cosets. Those are all the cosets of
+the scale, so a composite level walked with every prefix and no capped walk
+holds every element any stage's composite there reaches. Where a stage without
+an answer walked levels that way, the next stage's split starts past them
+instead of walking them again. Each stage:
 
 1. polls the interrupt check and the time limit,
 2. takes the prefix ball of `split_radius` levels, from the cache or built,

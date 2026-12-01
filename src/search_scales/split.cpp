@@ -70,7 +70,8 @@ std::vector<Enumerator::Problem> remainders(const PrefixSet& set, const Unitary&
 }
 
 SearchLog composite_log(int scale, int prefix_scale, double seconds, double estimated,
-                        int64_t points, std::optional<int64_t> best_cost, int sub = 0) {
+                        int64_t points, std::optional<int64_t> best_cost, int sub = 0,
+                        int64_t capped = 0) {
     SearchLog e;
     e.scale = scale;
     e.sub = sub;
@@ -79,6 +80,7 @@ SearchLog composite_log(int scale, int prefix_scale, double seconds, double esti
     e.estimated = estimated;
     e.points = points;
     e.best_cost = best_cost;
+    e.capped = capped;
     return e;
 }
 
@@ -132,6 +134,7 @@ PrefixSplit::Result PrefixSplit::run_one(const Unitary& V, const PrefixSet& set,
     const std::vector<Enumerator::Problem> problems = remainders(set, V, det_classes);
     int after_hit = 0;
     bool hit = false;
+    bool complete = true;  // every level walked so far: all prefixes, no capped walk
     for (;; ++l) {
         if (l_max < l) break;
         const LatticeLevel remainder = level_at(std::max(l - L * k, 0), L);
@@ -158,7 +161,9 @@ PrefixSplit::Result PrefixSplit::run_one(const Unitary& V, const PrefixSet& set,
         const std::optional<int64_t> best =
             out.best ? std::optional<int64_t>(out.best->cost.value) : std::nullopt;
         out.log.push_back(composite_log(remainder.K + k, k, spent, static_cast<double>(count) * est,
-                                        c.visited, best, remainder.sub));
+                                        c.visited, best, remainder.sub, c.capped));
+        complete = complete && walked == prefixes.size() && c.capped == 0;
+        if (complete) out.complete = {out.complete ? out.complete->first : l, l};
         if (walked < prefixes.size()) break;
         hit = hit || c.found;
         if (hit && ++after_hit >= scales) break;
@@ -192,7 +197,7 @@ SearchLog PrefixSplit::walk_level(const Prefixed& p, int l, std::optional<Enumer
     const std::optional<int64_t> cost =
         best ? std::optional<int64_t>(best->cost.value) : std::nullopt;
     return composite_log(at.remainder.K + k, k, spent, at.walks * at.est, c.visited, cost,
-                         at.remainder.sub);
+                         at.remainder.sub, c.capped);
 }
 
 size_t PrefixSplit::affordable_prefixes(double est, size_t prefixes, int64_t best_cost) const {
@@ -221,6 +226,7 @@ PrefixSplit::Composite PrefixSplit::walk_composite(const PrefixSet& set,
     const size_t n = static_cast<size_t>(enumerator_.gateset().dim());
     for (size_t w = 0; w < walks.size(); ++w) {
         out.visited += walks[w].visited;
+        out.capped += walks[w].capped;
         const std::vector<int64_t>& rows = walks[w].coefficients;
         const size_t p = w / static_cast<size_t>(GateSet::kDeterminantClasses);
         for (const CyclotomicMatrix& e :
@@ -315,7 +321,7 @@ PrefixSplit::Result PrefixSplit::run_model(const Unitary& V, const StoppingModel
         if (out.best && (!best || out.best->cost.value < *best)) best = out.best->cost.value;
         const double spent = steady_seconds() - composite_start;
         out.log.push_back(composite_log(Kc, k, spent, walks * enumerator_.estimate_points(Kc - k),
-                                        composite.visited, best));
+                                        composite.visited, best, 0, composite.capped));
     }
     return out;
 }

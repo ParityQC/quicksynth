@@ -147,11 +147,39 @@ TEST_CASE("a split budget past the leaf range is no cap") {
         const PrefixSplit::Result r = split.run(V, 3, std::nullopt);
         REQUIRE(r.best.has_value());
         std::vector<int> scales;
-        for (const SearchLog& e : r.log) scales.push_back(e.scale);
+        for (const SearchLog& e : r.log) {
+            scales.push_back(e.scale);
+            CHECK(e.capped == 0);
+        }
+        // uncapped and every prefix walked: complete from the first composite to the last
+        REQUIRE(r.complete.has_value());
+        CHECK(r.complete->first == r.log.front().scale);
+        CHECK(r.complete->second == r.log.back().scale);
         results.push_back({r.best->cost.value, scales, points_of(r)});
     }
     CHECK(results[0] == results[1]);
     CHECK(results[1] == results[2]);
+}
+
+TEST_CASE("a capped composite ends the split's complete levels") {
+    const auto ball = recorded_prefix_ball("sqrtT");
+    const Unitary& V = calibration_targets()[41];
+    bool saw_cap = false;
+    for (double budget : {1e15, 3e4, 3e3, 300.0, 100.0, 30.0}) {
+        INFO("budget ", budget);
+        PrefixSplit::Settings settings;
+        settings.point_budget = budget;
+        PrefixSplit split(3e-2, GateSet::sqrt_t(), {1, 3}, 1, ball->prefix_sets({2}, std::nullopt),
+                          {}, settings);
+        const PrefixSplit::Result r = split.run(V, 3, std::nullopt);
+        for (const SearchLog& e : r.log) {
+            if (r.complete && e.scale <= r.complete->second) CHECK(e.capped == 0);
+            if (e.capped == 0) continue;
+            saw_cap = true;
+            if (r.complete) CHECK(r.complete->second < e.scale);
+        }
+    }
+    CHECK(saw_cap);
 }
 
 TEST_CASE("a model split finds nothing cheaper than complete enumeration of its scales") {

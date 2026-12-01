@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace quicksynth {
@@ -63,6 +64,9 @@ class PrefixSplit {
         // first of the cheapest composites P R
         std::optional<Enumerator::Hit> best;
         std::vector<SearchLog> log;  // one entry per composite scale
+        // run(): composite levels [first, last] of the last set tried, walked from its first
+        // walked level with every prefix and no capped walk
+        std::optional<std::pair<int, int>> complete;
     };
     // Holds copies of CostBall::prefix_sets. run() tries `fixed` (prefix scale,
     // then fallbacks); run_model() also uses `extra`, copied on first run.
@@ -126,12 +130,13 @@ class PrefixSplit {
     struct Composite {
         bool found = false;
         int64_t visited = 0;
+        int64_t capped = 0;  // walks stopped at their leaf or node cap
     };
     // Walks composite scale K: one problem per prefix and determinant class at
     // scale K - set.scale (the first `count` problems), each capped at `leaf_cap`
     // leaves. Keeps the first
-    // cheapest P R within epsilon in `best`; returns whether any was found and
-    // the leaves visited.
+    // cheapest P R within epsilon in `best`; returns whether any was found, the
+    // leaves visited and the capped walks.
     Composite walk_composite(const PrefixSet& set, const std::vector<Enumerator::Problem>& problems,
                              const Vec4& target, int K, int64_t leaf_cap,
                              std::optional<Enumerator::Hit>& best, size_t count, int sub = 0);

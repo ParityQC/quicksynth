@@ -39,6 +39,7 @@ nb::dict log_entry(int stage, const SearchLog& e) {
     d["seconds"] = e.seconds;
     d["estimated_points"] = e.estimated;
     d["points"] = e.points;
+    if (e.prefix_scale && e.capped) d["capped"] = e.capped;
     d["best_cost"] = e.best_cost;
     d["stage"] = stage;
     if (e.rotation) {

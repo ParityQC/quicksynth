@@ -356,6 +356,11 @@ TEST_CASE("the walk honours its leaf budget") {
         enumerator.survivors_batch({{calibration_targets()[37], 0}}, 6, 500);
     REQUIRE(b.size() == 1);
     CHECK(b[0].visited <= 501);
+    CHECK(b[0].capped);
+    const std::vector<WalkResult> whole =
+        enumerator.survivors_batch({{calibration_targets()[37], 0}}, 6, 0);
+    CHECK(whole[0].visited > 501);
+    CHECK_FALSE(whole[0].capped);
 }
 
 TEST_CASE("a capped walk on several threads uses its whole budget") {
@@ -377,9 +382,14 @@ TEST_CASE("a capped walk on several threads uses its whole budget") {
     inputs.v = v;
     const int64_t leaves = walk(lattice, inputs, 0, 1).visited;
     REQUIRE(leaves == 938);
+    CHECK_FALSE(walk(lattice, inputs, 0, 4).capped);
     for (int64_t budget : {300, 1000})
         for (int threads : {1, 4, 8}) {
-            const int64_t visited = walk(lattice, inputs, budget, threads).visited;
+            const WalkResult result = walk(lattice, inputs, budget, threads);
+            const int64_t visited = result.visited;
+            // a preempted walker can hold leaves it never uses, so more threads
+            // may stop short of an uncapped budget
+            if (threads == 1 || budget < leaves) CHECK(result.capped == (budget < leaves));
             // never more than the budget, plus the leaf each walker stops at; on
             // threads short of it only by blocks a preempted walker still holds
             CHECK(visited <= budget + threads);

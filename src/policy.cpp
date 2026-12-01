@@ -20,7 +20,9 @@ namespace quicksynth {
 std::vector<Stage> stages(double epsilon, const GateSet& gateset,
                           const ScanThenSplit::Settings& first) {
     const int base = prefix_scale_for(epsilon, gateset);
-    const int top = gateset.step != 1 && base >= 4 ? base + 1 : 4;
+    // Clifford+T below kDeeperEpsilon: stage 1, then the last stage at the same scale
+    const bool deeper = gateset.step != 1 && base > 4;
+    const int top = deeper ? base : gateset.step != 1 && base >= 4 ? base + 1 : 4;
     ScanThenSplit::Settings later = first;
     later.scan.stopping_rule = StoppingRule::fixed;
     later.scan.point_budget = kPointBudget;
@@ -35,15 +37,9 @@ std::vector<Stage> stages(double epsilon, const GateSet& gateset,
         stage.settings.split_budget = 3e8;
         out.push_back(stage);
     }
-    // Clifford+T below kDeeperEpsilon: the last stage splits one prefix scale
-    // past stage 2, at kDeeperLastBudget
-    const bool deeper = gateset.step != 1 && base > 4;
     const double last_budget = deeper ? kDeeperLastBudget : 3e9;
-    Stage last{later, "{" + uncapped +
-                          (deeper ? "'prefix_scale': " + std::to_string(top + 1) + ", " : "") +
-                          "'split_budget': " + float_repr(last_budget) +
+    Stage last{later, "{" + uncapped + "'split_budget': " + float_repr(last_budget) +
                           ", 'point_budget': " + float_repr(1e9) + "}"};
-    if (deeper) last.settings.prefix_scale = top + 1;
     last.settings.split_budget = last_budget;
     last.settings.scan.point_budget = 1e9;
     out.push_back(last);

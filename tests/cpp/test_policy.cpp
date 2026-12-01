@@ -47,7 +47,7 @@ TEST_CASE("the policy's constants") {
     CHECK(kPrefixRadius == 6);
     CHECK(kMaxPrefixes == 600);
     CHECK(kDeeperEpsilon == 1e-8);
-    CHECK(kDeeperLastBudget == 1.5e10);
+    CHECK(kDeeperLastBudget == 2.4e11);
     CHECK(reference_throughput(GateSet::sqrt_t()) == 8.3e6);
     CHECK(reference_throughput(GateSet::clifford_t()) == 2.1e7);
 }
@@ -61,9 +61,9 @@ TEST_CASE("Clifford+T splits at scale five below 1e-7") {
 }
 
 TEST_CASE("Clifford+T splits at scale six below 1e-8") {
-    // every coset of the prefix scale: 6144 of scale 6 at radius 12, 24576 of 7 at 14
+    // every coset of the prefix scale: 6144 of scale 6 at radius 12, in both stages
     using Scales = std::vector<int>;
-    CHECK(prefix_scales_of(9.9e-9, GateSet::clifford_t()) == Scales{6, 7, 8});
+    CHECK(prefix_scales_of(9.9e-9, GateSet::clifford_t()) == Scales{6, 6});
     CHECK(prefix_scales_of(1e-9, GateSet::sqrt_t()) == Scales{3, 4, 3});
     QuickSynth::Settings s;
     s.gateset = GateSet::clifford_t();
@@ -75,12 +75,10 @@ TEST_CASE("Clifford+T splits at scale six below 1e-8") {
     CHECK(split_scales(first, 4) == std::vector<int>{4, 3, 2, 1});
     // later stages keep stage 1's uncapped sets without fallbacks
     const std::vector<Stage> all = stages(1e-9, s.gateset, deep);
-    REQUIRE(all.size() == 3);
+    REQUIRE(all.size() == 2);
     for (const Stage& stage : all) CHECK(!stage.settings.fallback_scales);
-    CHECK(all[1].changes == "{'prefix_scale': 7, 'split_budget': 300000000.0}");
-    CHECK(all[2].settings.split_budget == kDeeperLastBudget);
-    CHECK(all[2].changes ==
-          "{'prefix_scale': 8, 'split_budget': 15000000000.0, 'point_budget': 1000000000.0}");
+    CHECK(all[1].settings.split_budget == kDeeperLastBudget);
+    CHECK(all[1].changes == "{'split_budget': 240000000000.0, 'point_budget': 1000000000.0}");
     CHECK(stages(1e-8, s.gateset, first).back().settings.split_budget == 3e9);
     s.gateset = GateSet::sqrt_t();
     const ScanThenSplit::Settings sqrt_first = QuickSynth(s).first_stage(1e-9, false);

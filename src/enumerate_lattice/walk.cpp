@@ -325,7 +325,10 @@ class Walker {
             max_points > 0 ? max_points * 64 : std::numeric_limits<int64_t>::max();
         int64_t nodes = 0;
         while (true) {
-            if (++nodes > node_cap) break;
+            if (++nodes > node_cap) {
+                result.capped = true;
+                break;
+            }
             if (x_[level] > upper_bound_[level]) {
                 // level used up. Go one level back (i.e. higher) if possible
                 if (level == top - 1) break;  // we cannot go higher in level (top -1 was the start)
@@ -339,7 +342,10 @@ class Walker {
             }
             if (level == 0) {
                 ++result.visited;
-                if (max_points > 0 && !take_leaf(max_points, walkers, budget)) break;
+                if (max_points > 0 && !take_leaf(max_points, walkers, budget)) {
+                    result.capped = true;
+                    break;
+                }
                 if (is_valid_leaf()) keep(result);
                 next_value(level);
                 continue;
@@ -739,14 +745,18 @@ WalkResult walk_on_lanes(const WalkLattice& lattice, const WalkInputs& inputs, i
     std::vector<WalkResult> parts(items.count());
     std::atomic<int64_t> budget{0};
     parallel_for(parts.size(), threads, [&](size_t next) {
-        if (max_points > 0 && budget.load(std::memory_order_relaxed) > max_points) return;
         const size_t k = order[next];
+        if (max_points > 0 && budget.load(std::memory_order_relaxed) > max_points) {
+            parts[k].capped = true;
+            return;
+        }
         parts[k] = Walker<NL>(lattice_dimension, forms, transform_columns.data(), test, inputs.base)
                        .run(items.top, items.prefix(k), max_points, threads, budget);
     });
     WalkResult result;  // concatenated in item order: deterministic
     for (auto& p : parts) {
         result.visited += p.visited;
+        result.capped = result.capped || p.capped;
         result.coefficients.insert(result.coefficients.end(), p.coefficients.begin(),
                                    p.coefficients.end());
     }
