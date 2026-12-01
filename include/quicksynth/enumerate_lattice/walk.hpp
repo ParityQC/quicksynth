@@ -55,11 +55,17 @@ struct Ellipsoid {
 // of a batch: the embedding y = E c of the power-basis coefficients c (n x n,
 // row-major, 4 rows per place), the cap y1 . v >= s_min at the identity place
 // and the unitarity test | |y_p|^2 - 1 | < tol at every place.
+//
+// `unit_columns`: the coefficients are a column (u, t) over Z[zeta16] with
+// |u|^2 + |t|^2 = 2^K, whose constant term is the sum of their squares. A leaf
+// whose sum is neither 0 nor a power of two then fails Enumerator::matrices()
+// anyway, and the walk drops it before the floating-point test.
 struct WalkLattice {
     int lattice_dimension = 0;
     const double* embedding = nullptr;
     double s_min = 0.0;
     double tol = 0.0;
+    bool unit_columns = false;
 };
 
 // One walk on that lattice: its forms, the walk's ellipsoid first (at most

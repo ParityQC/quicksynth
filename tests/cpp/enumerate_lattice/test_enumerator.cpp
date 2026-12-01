@@ -400,4 +400,38 @@ TEST_CASE("a capped walk on several threads uses its whole budget") {
         }
 }
 
+TEST_CASE("a walk on unit columns drops the leaves whose squares sum to no power of two") {
+    // a ball with every leaf passing the floating-point test: sums of squares 0 to 4
+    const int n = 8;
+    std::vector<double> R(n * n, 0.0), center(n, 0.0), embedding(n * n, 0.0);
+    std::vector<int64_t> T(n * n, 0);
+    for (int i = 0; i < n; ++i) {
+        R[i * n + i] = 1.0;
+        T[i * n + i] = 1;
+    }
+    const double v[4] = {1.0, 0.0, 0.0, 0.0};
+    WalkInputs inputs;
+    inputs.forms.push_back({R.data(), center.data(), nullptr, 4.5});
+    inputs.transform = T.data();
+    inputs.v = v;
+    for (int threads : {1, 4}) {
+        WalkLattice lattice{n, embedding.data(), -1e300, 1e300};
+        const WalkResult all = walk(lattice, inputs, 0, threads);
+        lattice.unit_columns = true;
+        const WalkResult unit = walk(lattice, inputs, 0, threads);
+        CHECK(unit.visited == all.visited);
+        std::vector<int64_t> expected;
+        for (size_t s = 0; s < all.coefficients.size(); s += n) {
+            uint64_t sum = 0;
+            for (int i = 0; i < n; ++i)
+                sum += static_cast<uint64_t>(all.coefficients[s + i] * all.coefficients[s + i]);
+            if ((sum & (sum - 1)) == 0)
+                expected.insert(expected.end(), all.coefficients.begin() + s,
+                                all.coefficients.begin() + s + n);
+        }
+        CHECK(unit.coefficients == expected);
+        CHECK(unit.coefficients.size() < all.coefficients.size());  // sum 3 dropped
+    }
+}
+
 }  // namespace quicksynth::test

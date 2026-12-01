@@ -44,7 +44,7 @@ int64_t upper_index(double v) {
     return v > -static_cast<double>(kIndexMax) ? static_cast<int64_t>(v) : -kIndexMax;
 }
 
-// a + b * c, wrapping at 2^64. set_coordinate multiplies x by a column of T, and
+// a + b * c, wrapping at 2^64. refresh_image multiplies x by a column of T, and
 // x lies near kIndexMax only at a level the forms leave unbounded (the clamp in
 // enter_level()): the product then overflows, which in int64 is undefined.
 // Unsigned arithmetic wraps by definition, and the conversion back is two's
@@ -101,11 +101,15 @@ std::vector<int64_t> transpose(int lattice_dimension, const int64_t* T) {
 // each radius has 1e-9 of slack for rounding. Clifford+T (P = 2, n = 8) has
 // lanes 0-2 on NL = 4, a per-place form there would repeat the conjugate block;
 // Clifford+sqrt(T) (P = 4, n = 16) has lanes 0-5 on NL = 8.
-template <int NL>
+//
+// N > 0 is the lattice dimension at compile time, so that indexing multiplies
+// by a constant and the loops over coordinates have fixed trip counts; N = 0
+// takes it at run time.
+template <int N, int NL>
 class Forms {
   public:
     Forms(int lattice_dimension, const std::vector<Ellipsoid>& ellipsoids)
-        : lattice_dimension_(lattice_dimension),
+        : lattice_dimension_(N > 0 ? N : lattice_dimension),
           count_(static_cast<int>(ellipsoids.size())),
           upper_triangular_(static_cast<size_t>(lattice_dimension) * lattice_dimension * NL, 0.0),
           center_(static_cast<size_t>(lattice_dimension) * NL, 0.0),
@@ -141,7 +145,11 @@ class Forms {
     size_t entry_index(int row, int column) const {
         // Each matrix position takes up NL slots, so the group for a position starts at position *
         // NL
-        return (static_cast<size_t>(row) * lattice_dimension_ + column) * NL;
+        return (static_cast<size_t>(row) * dimension() + column) * NL;
+    }
+    int dimension() const {
+        if constexpr (N > 0) return N;
+        return lattice_dimension_;
     }
     // Each vector position takes up NL slots, so the group for a position starts at position * NL
     static size_t vector_index(int index) { return static_cast<size_t>(index) * NL; }
@@ -192,6 +200,24 @@ struct LeafTest {
     const double* v;
     double s_min;
     double tol;
+    bool unit_columns;  // WalkLattice::unit_columns
+
+    // False when the squares of the exact coefficients sum to neither 0 nor a
+    // power of two, which a unit column's never do (WalkLattice::unit_columns):
+    // such a leaf skips the floating-point test. Tested only where every |c| < 2^30, so
+    // that the sum fits in 64 bits.
+    bool may_be_unit(const int64_t* coefficients) const {
+        if (!unit_columns) return true;
+        constexpr int64_t kSmall = int64_t{1} << 30;
+        uint64_t sum = 0;
+        bool small = true;
+        for (int i = 0; i < lattice_dimension; ++i) {
+            const int64_t c = coefficients[i];
+            small &= c > -kSmall && c < kSmall;
+            sum += static_cast<uint64_t>(c) * static_cast<uint64_t>(c);
+        }
+        return !small || (sum & (sum - 1)) == 0;
+    }
 
     // The conjugate places first: the walk's forms already hold its leaves
     // near the cap, so the identity place passes almost all of them and the
@@ -244,13 +270,13 @@ struct LeafTest {
 // At coordinate `lvl` the walk works on row `lvl` of every form: its entries
 // at the columns j > lvl, the coordinates already fixed, make the partial sum,
 // and its diagonal turns what is left of the radius into an interval for
-// x[lvl].
-template <int NL>
+// x[lvl]. N is the lattice dimension, as in Forms.
+template <int N, int NL>
 class Walker {
   public:
-    Walker(int lattice_dimension, const Forms<NL>& forms, const int64_t* transform_columns,
+    Walker(int lattice_dimension, const Forms<N, NL>& forms, const int64_t* transform_columns,
            const LeafTest& test, const int64_t* base)
-        : lattice_dimension_(lattice_dimension),
+        : lattice_dimension_(N > 0 ? N : lattice_dimension),
           form_count_(forms.count()),
           forms_(forms),
           transform_columns_(transform_columns),
@@ -259,8 +285,7 @@ class Walker {
           upper_bound_(lattice_dimension, 0),
           remaining_(static_cast<size_t>(lattice_dimension + 1) * NL, 0.0),
           displacement_(static_cast<size_t>(lattice_dimension) * NL, 0.0),
-          cached_sums_stride_(static_cast<size_t>(lattice_dimension + 1) * NL),
-          cached_sums_(static_cast<size_t>(lattice_dimension) * cached_sums_stride_, 0.0),
+          cached_sums_(static_cast<size_t>(lattice_dimension_) * cached_sums_stride(), 0.0),
           stale_from_(lattice_dimension + 1, lattice_dimension - 1),
           image_(static_cast<size_t>(lattice_dimension + 1) * lattice_dimension, 0),
           coefficients_as_double_(lattice_dimension, 0.0) {
@@ -290,11 +315,12 @@ class Walker {
     //   image[lvl] = T[:, lvl:] x[lvl:] + base, with T the transformation
     //   matrix from the walk's coordinates to the power basis: the exact
     //   coefficients of the coordinates fixed so far, and image[0] those of the
-    //   complete point that the leaf test needs. Going down a level sets
-    //   image[lvl] from image[lvl + 1] (set_coordinate()), and the next value
-    //   of x[lvl] adds one column of T to it (next_value()): n additions instead
-    //   of the n x n product T x + base per leaf, and in integers, so exactly
-    //   the same numbers.
+    //   complete point that the leaf test needs. Only a leaf reads it, and the
+    //   walk takes many steps per leaf, so a step only records the highest
+    //   coordinate it changed, and a leaf recomputes image[lvl] = image[lvl + 1]
+    //   + T[:, lvl] x[lvl] from there down (refresh_image()): n products a
+    //   level, one level after a step to a sibling leaf, and in integers mod
+    //   2^64, so exactly the same numbers.
     //
     //   The partial sums g_l + sum_{j > l} R[l][j] (x_j - c_j) of every form's
     //   row l (cached_sums_). A change of x[lvl] leaves the rows below stale only
@@ -371,7 +397,7 @@ class Walker {
     }
     // Row `row` of the cache: S(j) for j = row + 1, ..., n, each in NL lanes.
     double* cached_sums_of_row(int row) {
-        return cached_sums_.data() + static_cast<size_t>(row) * cached_sums_stride_;
+        return cached_sums_.data() + static_cast<size_t>(row) * cached_sums_stride();
     }
     // The partial sum of row `row` for every form, in NL lanes: S(row + 1) in the
     // row's cache, once update_partial_sums() has brought it up to date. A form
@@ -410,30 +436,35 @@ class Walker {
         for (int f = 0; f < NL; ++f) displacement[f] = value - center[f];
     }
 
-    // x[level] newly set: image[level] = image[level + 1] + T[:, level] x[level].
+    // x[level] newly set: its displacements, and image[level] is stale.
     void set_coordinate(int level) {
-        const int64_t* above = image_.data() + static_cast<size_t>(level + 1) * lattice_dimension_;
-        int64_t* here = image_.data() + static_cast<size_t>(level) * lattice_dimension_;
-        const int64_t* column =
-            transform_columns_ + static_cast<size_t>(level) * lattice_dimension_;
-        const int64_t value = x_[level];
-        for (int coefficient = 0; coefficient < lattice_dimension_; ++coefficient)
-            here[coefficient] = wrapping_mul_add(above[coefficient], column[coefficient], value);
+        if (level > image_stale_from_) image_stale_from_ = level;
         set_displacement(level);
     }
 
-    // ++x[level]: image[level] += T[:, level]. A step past the upper end of the
-    // interval (once per interval, the most common step on Clifford+sqrt(T))
-    // stops there: run() goes back up at once, and nothing reads this level's
-    // image or displacements before the next enter_level(level).
+    // ++x[level]. A step past the upper end of the interval (once per
+    // interval, the most common step on Clifford+sqrt(T)) stops there: run()
+    // goes back up at once, and nothing reads this level's displacements
+    // before the next enter_level(level), which sets x[level] again.
     void next_value(int level) {
         if (++x_[level] > upper_bound_[level]) return;
-        int64_t* here = image_.data() + static_cast<size_t>(level) * lattice_dimension_;
-        const int64_t* column =
-            transform_columns_ + static_cast<size_t>(level) * lattice_dimension_;
-        for (int coefficient = 0; coefficient < lattice_dimension_; ++coefficient)
-            here[coefficient] += column[coefficient];
-        set_displacement(level);
+        set_coordinate(level);
+    }
+
+    // image[level] = image[level + 1] + T[:, level] x[level] from the highest
+    // stale level down to 0; the levels above are those of the last leaf.
+    void refresh_image() {
+        const int n = dimension();
+        for (int level = image_stale_from_; level >= 0; --level) {
+            const int64_t* above = image_.data() + static_cast<size_t>(level + 1) * n;
+            int64_t* here = image_.data() + static_cast<size_t>(level) * n;
+            const int64_t* column = transform_columns_ + static_cast<size_t>(level) * n;
+            const int64_t value = x_[level];
+            for (int coefficient = 0; coefficient < n; ++coefficient)
+                here[coefficient] =
+                    wrapping_mul_add(above[coefficient], column[coefficient], value);
+        }
+        image_stale_from_ = -1;
     }
 
     // Brings the partial sum of row `level` up to date for every form:
@@ -446,7 +477,7 @@ class Walker {
     // each in NL lanes (cached_sum_from()).
     void update_partial_sums(int level) {
         double* sums = cached_sums_of_row(level);
-        if (level + 1 < lattice_dimension_) {
+        if (level + 1 < dimension()) {
             // 1. Bring row `level` of the cache up to date: S(j) = S(j + 1) +
             //    R[level][j] (x_j - c_j) from its first stale column down to
             //    level + 1. The sums above that column are still valid.
@@ -495,8 +526,8 @@ class Walker {
     // Ends with x[level] at the lower end and upper_bound_[level] at the upper
     // end. An empty interval (on Clifford+sqrt(T) over a third of the calls)
     // leaves x[level] > upper_bound_[level] and stops there: run() goes back up
-    // at once. Otherwise the image and the displacements are brought up to date
-    // for the new x[level] (set_coordinate()).
+    // at once. Otherwise the displacements are brought up to date for the new
+    // x[level], and the image marked stale from it (set_coordinate()).
     void enter_level(int level) {
         constexpr double kEdge = static_cast<double>(kIndexMax);
         double lower = -kEdge;
@@ -576,23 +607,30 @@ class Walker {
         return true;
     }
 
-    // The leaf test on the exact coefficients image[0].
+    // The leaf test on the exact coefficients image[0], brought up to date.
     bool is_valid_leaf() {
-        for (int coefficient = 0; coefficient < lattice_dimension_; ++coefficient)
+        refresh_image();
+        if (!test_.may_be_unit(image_.data())) return false;
+        for (int coefficient = 0; coefficient < dimension(); ++coefficient)
             coefficients_as_double_[coefficient] = static_cast<double>(image_[coefficient]);
         return test_.passes(coefficients_as_double_.data());
     }
 
     // Survivors live outside the walker; a member would make the compiler assume aliasing
-    // and stop vectorising the lane loops.
+    // and stop vectorising the lane loops. After is_valid_leaf(), which refreshes image[0].
     void keep(WalkResult& result) const {
         result.coefficients.insert(result.coefficients.end(), image_.data(),
-                                   image_.data() + lattice_dimension_);
+                                   image_.data() + dimension());
+    }
+
+    int dimension() const {
+        if constexpr (N > 0) return N;
+        return lattice_dimension_;
     }
 
     const int lattice_dimension_;
     const int form_count_;
-    const Forms<NL>& forms_;
+    const Forms<N, NL>& forms_;
     const int64_t* transform_columns_;  // T by column, see transpose()
     const LeafTest test_;
     std::vector<int64_t> x_;
@@ -607,11 +645,12 @@ class Walker {
     // 1 -- one term when only x[l + 1] moved, as when the walk steps to a sibling -- and S(l, l +
     // 1) is the same number a full sum in that order gives. stale_from_[l + 1] holds row l's first
     // stale column: the entry for row `level` is stale_from_[level + 1].
-    const size_t cached_sums_stride_;
+    size_t cached_sums_stride() const { return static_cast<size_t>(dimension() + 1) * NL; }
     std::vector<double> cached_sums_;
     std::vector<int> stale_from_;
     // image[lvl] = T[:, lvl:] x[lvl:] + base, the power-basis coefficients of the
-    // coordinates fixed so far; image[n] = base. Updated by one column per step
+    // coordinates fixed so far; image[n] = base. Recomputed at a leaf from the
+    // highest level changed since the last one, image_stale_from_ (-1: none),
     // instead of a full n x n product per leaf. Exact in int64. Starting at
     // base = T base_x, the integer origin the walk is centred on, keeps every
     // coordinate of order one where the centre would otherwise run to 1e14,
@@ -621,6 +660,7 @@ class Walker {
     // no vector instruction before AVX-512, so converting inside the four dot
     // products would serialise them.
     std::vector<double> coefficients_as_double_;
+    int image_stale_from_ = -1;
     int64_t claimed_leaves_ = 0;  // taken from the shared budget, not used yet (take_leaf())
 };
 
@@ -724,18 +764,20 @@ Prefixes split_for_threads(int lattice_dimension, const Ellipsoid& ellipsoid, in
     return items;
 }
 
-// One walk on NL lanes: whole on one thread, or split over `threads` by the
-// prefixes of its top coordinates. The forms are laid out once and shared.
-template <int NL>
+// One walk on NL lanes, of dimension N (0: at run time): whole on one thread,
+// or split over `threads` by the prefixes of its top coordinates. The forms are
+// laid out once and shared.
+template <int N, int NL>
 WalkResult walk_on_lanes(const WalkLattice& lattice, const WalkInputs& inputs, int64_t max_points,
                          int threads) {
     const int lattice_dimension = lattice.lattice_dimension;
     const std::vector<int64_t> transform_columns = transpose(lattice_dimension, inputs.transform);
-    const Forms<NL> forms(lattice_dimension, inputs.forms);
-    const LeafTest test{lattice_dimension, lattice.embedding, inputs.v, lattice.s_min, lattice.tol};
+    const Forms<N, NL> forms(lattice_dimension, inputs.forms);
+    const LeafTest test{lattice_dimension, lattice.embedding, inputs.v,
+                        lattice.s_min,     lattice.tol,       lattice.unit_columns};
     if (threads <= 1) {
         std::atomic<int64_t> budget{0};
-        return Walker<NL>(lattice_dimension, forms, transform_columns.data(), test, inputs.base)
+        return Walker<N, NL>(lattice_dimension, forms, transform_columns.data(), test, inputs.base)
             .run(lattice_dimension, nullptr, max_points, 1, budget);
     }
     const Prefixes items = split_for_threads(lattice_dimension, inputs.forms[0], threads);
@@ -750,8 +792,9 @@ WalkResult walk_on_lanes(const WalkLattice& lattice, const WalkInputs& inputs, i
             parts[k].capped = true;
             return;
         }
-        parts[k] = Walker<NL>(lattice_dimension, forms, transform_columns.data(), test, inputs.base)
-                       .run(items.top, items.prefix(k), max_points, threads, budget);
+        parts[k] =
+            Walker<N, NL>(lattice_dimension, forms, transform_columns.data(), test, inputs.base)
+                .run(items.top, items.prefix(k), max_points, threads, budget);
     });
     WalkResult result;  // concatenated in item order: deterministic
     for (auto& p : parts) {
@@ -765,11 +808,18 @@ WalkResult walk_on_lanes(const WalkLattice& lattice, const WalkInputs& inputs, i
 
 }  // namespace
 
-// On as few lanes as hold the forms.
+// On as few lanes as hold the forms; the dimension fixed at compile time for the
+// gate sets' walks, Clifford+T (n = 8, 4 lanes) and Clifford+sqrt(T) (16, 8).
 WalkResult walk(const WalkLattice& lattice, const WalkInputs& inputs, int64_t max_points,
                 int threads) {
-    if (inputs.forms.size() <= 4) return walk_on_lanes<4>(lattice, inputs, max_points, threads);
-    if (inputs.forms.size() <= 8) return walk_on_lanes<8>(lattice, inputs, max_points, threads);
+    const size_t forms = inputs.forms.size();
+    const int n = lattice.lattice_dimension;
+    if (forms <= 4)
+        return n == 8 ? walk_on_lanes<8, 4>(lattice, inputs, max_points, threads)
+                      : walk_on_lanes<0, 4>(lattice, inputs, max_points, threads);
+    if (forms <= 8)
+        return n == 16 ? walk_on_lanes<16, 8>(lattice, inputs, max_points, threads)
+                       : walk_on_lanes<0, 8>(lattice, inputs, max_points, threads);
     throw std::invalid_argument("walk: at most eight forms");
 }
 
