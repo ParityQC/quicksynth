@@ -300,20 +300,21 @@ std::optional<Synthesised> QuickSynth::cheaper_than(const Unitary& U, double eps
         if (deadline && wall_seconds() > *deadline) return std::nullopt;
         StageSettings stage = all[i - 1].settings;
         stage.scan.incumbent = cost;
-        // the scan alone first: at most prices it reaches the incumbent and
-        // the split's prefix ball is never built
-        Search alone(stage_search(stage, target, nullptr), U);
-        scan(alone);
-        const ScanState& scanned = alone.scan();
+        // the scan first: at most prices it reaches the incumbent and the split's prefix
+        // ball is never built
+        Search search(stage_search(stage, target, nullptr), U);
+        scan(search);
+        const ScanState& scanned = search.scan();
         // nothing below the incumbent at any scale
         if (scanned.incumbent_reached && !(scanned.best && scanned.best->cost.value < cost))
             return std::nullopt;
-        SearchResult found = alone.result();
-        if (!scanned.incumbent_reached && !scanned.certified) {
+        if (split_wanted(search)) {
             const auto ball = stage_ball(epsilon, stage.prefix_scale.value());
             const auto more = stopping_ball(stage);
-            found = run_search(stage_search(stage, target, ball.get(), more.get()), U);
+            search.set_prefix_sets(stage_prefix_sets(stage, target, *ball, more.get()));
+            split(search);
         }
+        SearchResult found = search.result();
         if (!found.best || found.best->cost.value >= cost) {
             if (scanned.certified) return std::nullopt;  // the optimum is no cheaper
             continue;

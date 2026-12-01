@@ -154,6 +154,9 @@ class Search {
     void conclude_scan();
 
     // --- the split
+    // Gives the split its prefix sets where the settings left them out, so that the scan
+    // can run first and the prefix ball be built only for a split (split_wanted).
+    void set_prefix_sets(PrefixSets sets);
     // Records that the split ran, though it may walk nothing.
     void start_split() { split_ran_ = true; }
     size_t prefix_sets() const { return settings_.split.sets.size(); }
@@ -179,6 +182,8 @@ class Search {
     };
     // Built on the set's first walk.
     const Remainders& remainders(size_t set);
+    // The split's lattice and remainder slots for settings_.split.sets.
+    void prepare_split();
 
     SearchSettings settings_;
     Unitary V_;
@@ -200,6 +205,10 @@ std::vector<size_t> first_prefixes(size_t n);
 
 // The scan of a search's rule: the model rule's, or the fixed rule's.
 void scan(Search& search);
+// Whether the split runs after the scan: unless the scan settled the answer, certified,
+// stopped by the incumbent (every deeper scale costs at least the incumbent), or, under the
+// fixed rule, answered at or above split.below.
+bool split_wanted(const Search& search);
 // The split of a search's rule: the model rule's, or the fixed rule's.
 void split(Search& search);
 // One stage: the level search, or the scan and then, unless it settled the answer, the split.

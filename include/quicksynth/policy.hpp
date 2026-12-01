@@ -150,10 +150,14 @@ struct StageSettings {
 // fallback_scales.
 std::vector<int> split_scales(const StageSettings& stage, int scale);
 
-// The search of `stage` at `epsilon`. `ball` supplies the split's prefixes (null: scan
-// only): the max_prefixes cheapest of the prefix scale, then, with fallback_scales, every
-// shallower scale. The model rule also takes stopping_extra_scales sets from
-// `stopping_ball` (null: `ball`).
+// The split's prefix sets of `stage` at `epsilon` from `ball`: the max_prefixes cheapest of
+// the prefix scale, then, with fallback_scales, every shallower scale. The model rule also
+// takes stopping_extra_scales sets from `stopping_ball` (null: `ball`).
+PrefixSets stage_prefix_sets(const StageSettings& stage, double epsilon, const CostBall& ball,
+                             const CostBall* stopping_ball = nullptr);
+
+// The search of `stage` at `epsilon`, with the prefix sets from `ball` (null: the scan
+// alone, or the sets given later, Search::set_prefix_sets).
 SearchSettings stage_search(const StageSettings& stage, double epsilon, const CostBall* ball,
                             const CostBall* stopping_ball = nullptr);
 

@@ -59,12 +59,22 @@ Search::Search(SearchSettings settings, const Unitary& V, ScanProgress progress)
       progress_(std::move(progress)),
       scan_lattice_(settings_.epsilon, settings_.gateset, settings_.price, settings_.threads,
                     Enumerator::Settings{}),
-      pricer_(Pricer::for_gateset(settings_.gateset, settings_.price)),
-      remainders_(settings_.split.sets.size()) {
+      pricer_(Pricer::for_gateset(settings_.gateset, settings_.price)) {
     if (settings_.rule == SearchRule::model)
         model_ = stopping_model(settings_.gateset, settings_.price, settings_.epsilon,
                                 scan_lattice_.first_scale());
     if (settings_.rule == SearchRule::model && !model_) settings_.rule = SearchRule::fixed;
+    prepare_split();
+}
+
+void Search::set_prefix_sets(PrefixSets sets) {
+    settings_.split.sets = std::move(sets);
+    prepare_split();
+}
+
+void Search::prepare_split() {
+    remainders_.assign(settings_.split.sets.size(), std::nullopt);
+    split_lattice_.reset();
     if (!settings_.split.sets.empty())
         split_lattice_.emplace(settings_.epsilon, settings_.gateset, settings_.price,
                                settings_.threads,
@@ -246,6 +256,13 @@ void scan(Search& search) {
         scan_fixed(search);
 }
 
+bool split_wanted(const Search& search) {
+    const SearchSettings& s = search.settings();
+    const ScanState& scanned = search.scan();
+    if (scanned.certified || scanned.incumbent_reached) return false;
+    return search.model() || !scanned.best || s.epsilon < s.split.below;
+}
+
 void split(Search& search) {
     search.start_split();
     const SearchSettings& s = search.settings();
@@ -262,14 +279,7 @@ SearchResult run_search(const SearchSettings& settings, const Unitary& V, ScanPr
         return search.result();
     }
     scan(search);
-    // The split runs unless the scan settled the answer: certified, stopped by the incumbent
-    // (every deeper scale costs at least the incumbent), or, under the fixed rule, answered
-    // at or above split.below.
-    const ScanState& scanned = search.scan();
-    const bool settled =
-        scanned.certified || scanned.incumbent_reached ||
-        (!search.model() && scanned.best && !(settings.epsilon < settings.split.below));
-    if (search.prefix_sets() > 0 && !settled) split(search);
+    if (search.prefix_sets() > 0 && split_wanted(search)) split(search);
     return search.result();
 }
 

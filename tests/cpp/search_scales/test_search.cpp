@@ -149,6 +149,41 @@ TEST_CASE("the result carries what the scan walked and whether the split ran") {
     }
 }
 
+TEST_CASE("prefix sets given after the scan split as those given at the start") {
+    // the Clifford+T comparison's order: the scan, then the ball only for a split
+    const auto ball = recorded_prefix_ball("sqrtT");
+    int split_after = 0;
+    for (StoppingRule stopping_rule : {StoppingRule::fixed, StoppingRule::model}) {
+        StageSettings s = stage_of(GateSet::sqrt_t(), {1, 3});
+        s.split_below = std::numeric_limits<double>::infinity();
+        s.scan.stopping_rule = stopping_rule;
+        for (size_t i = 57; i < 60; ++i) {
+            INFO("calibration target ", i);
+            const Unitary& V = calibration_targets()[i];
+            const SearchResult at_start = run_stage(s, 1e-3, V, ball);
+            Search later(stage_search(s, 1e-3, nullptr), V);
+            scan(later);
+            if (split_wanted(later)) {
+                later.set_prefix_sets(stage_prefix_sets(s, 1e-3, *ball));
+                split(later);
+                ++split_after;
+            }
+            const SearchResult r = later.result();
+            CHECK(best_cost(r.best) == best_cost(at_start.best));
+            CHECK(r.summary.source == at_start.summary.source);
+            CHECK(r.summary.split_ran == at_start.summary.split_ran);
+            REQUIRE(r.log.size() == at_start.log.size());
+            for (size_t w = 0; w < r.log.size(); ++w) {
+                CHECK(r.log[w].scale == at_start.log[w].scale);
+                CHECK(r.log[w].prefix_scale == at_start.log[w].prefix_scale);
+                CHECK(r.log[w].points == at_start.log[w].points);
+                CHECK(r.log[w].best_cost == at_start.log[w].best_cost);
+            }
+        }
+    }
+    CHECK(split_after > 0);
+}
+
 TEST_CASE("the scale bound follows the price") {
     for (const auto& [price, bound] :
          std::vector<std::pair<Price, double>>{{{2, 3}, 33}, {{1, 3}, 16.5}, {{1, 1}, 11}}) {
