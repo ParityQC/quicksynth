@@ -58,31 +58,34 @@ int syllable_exponent(bool sqrt_t, int type);
 // Prefix scales the model-rule split adds to the fixed ones: those up to 3.
 std::vector<int> stopping_extra_scales(int prefix_scale);
 
-// A census row: a least denominator scale, or a finer level (SearchRegion::first_level).
-enum class CensusRows { by_scale, by_level };
+// A census depth: the least denominator scale, or the finer level (SearchRegion::first_level).
+enum class CensusDepth { scale, level };
 
-// Census N(row, c) of gates modulo phase, c = 0..cost_cap(), as doubles (counts exceed
-// 1e40; exact below 2^53 via Pascal's rule). Rows are the scales K = 0..max_scale, or by
-// level l = 0..L max_scale: the gate's delta-adic exponent, the first level that holds it.
-// A T syllable costs t_syllable_cost; Clifford+T ignores q. Rows are complete: every gate
-// of scale <= max_scale costs at most cost_cap(). With `first_syllable` (0: T, 1: Q) only
-// the normal forms that start with a connector and a syllable of that type are counted:
-// the remainders R of the split's U = P R.
+// Census N(depth, c) of gates modulo phase, c = 0..cost_cap(), as doubles (counts exceed
+// 1e40; exact below 2^53 via Pascal's rule). The depths are the scales K = 0..max_scale, or
+// the levels l = 0..L max_scale: the gate's delta-adic exponent, the first level that holds
+// it. A T syllable costs t_syllable_cost; Clifford+T ignores q. The census is complete: every
+// gate of scale <= max_scale costs at most cost_cap(). With `first_syllable` (0: T, 1: Q)
+// only the normal forms that start with a connector and a syllable of that type are
+// counted: the remainders R of the split's U = P R.
 class Census {
   public:
     Census(const GateSet& gateset, const Price& price, int max_scale,
-           CensusRows layout = CensusRows::by_scale,
+           CensusDepth depth = CensusDepth::scale,
            std::optional<int> first_syllable = std::nullopt);
     int max_scale() const { return max_scale_; }
-    int rows() const { return rows_; }
+    int depths() const { return depths_; }  // max_scale + 1, or L max_scale + 1 levels
     int64_t cost_cap() const { return cost_cap_; }
-    double count(int row, int64_t cost) const {
-        return counts_[static_cast<size_t>(row) * width() + static_cast<size_t>(cost)];
-    }
+    double count(int depth, int64_t cost) const { return counts_[index(depth, cost)]; }
 
   private:
-    size_t width() const { return static_cast<size_t>(cost_cap_) + 1; }
-    // Adds `forms` gates of delta-adic exponent `exponent` and cost `cost` to their row.
+    // counts_ is a matrix with a row per depth and a column per cost 0..cost_cap, stored row
+    // after row.
+    size_t columns() const { return static_cast<size_t>(cost_cap_) + 1; }
+    size_t index(int depth, int64_t cost) const {
+        return static_cast<size_t>(depth) * columns() + static_cast<size_t>(cost);
+    }
+    // Adds `forms` gates of delta-adic exponent `exponent` and cost `cost` at their depth.
     void add(int exponent, int64_t cost, double forms);
     // Every normal form a_1 b_1 ... a_n b_n kappa (n >= 1) within the cost cap.
     void add_normal_forms();
@@ -90,12 +93,12 @@ class Census {
     void add_forms_with(int n, int n_q, const std::vector<double>& binomials);
 
     bool sqrt_t_;
-    int64_t t_, q_;       // syllable costs; q_ = 0 on Clifford+T
-    int levels_per_row_;  // 1 by level, L by scale
+    int64_t t_, q_;         // syllable costs; q_ = 0 on Clifford+T
+    int levels_per_depth_;  // 1 by level, L by scale
     std::optional<int> first_syllable_;
-    int max_scale_, rows_;
+    int max_scale_, depths_;
     int64_t cost_cap_;
-    std::vector<double> counts_;  // rows x (cost_cap + 1), row-major
+    std::vector<double> counts_;  // depths x columns(), see index()
 };
 
 // Returns phi_k[0..2] for the `prefixes` cheapest prefixes of scale k (sets

@@ -40,11 +40,11 @@ std::shared_ptr<const LevelCounts> level_counts(const GateSet& gateset, const Pr
                   first_syllable.value_or(-1)};
     std::lock_guard<std::mutex> lock(mutex);
     if (auto* hit = cache.find(key)) return *hit;
-    const Census census(gateset, price, kmax, CensusRows::by_level, first_syllable);
+    const Census census(gateset, price, kmax, CensusDepth::level, first_syllable);
     const size_t costs = static_cast<size_t>(census.cost_cap()) + 1;
-    auto counts = std::make_shared<LevelCounts>(static_cast<size_t>(census.rows()),
+    auto counts = std::make_shared<LevelCounts>(static_cast<size_t>(census.depths()),
                                                 std::vector<double>(costs, 0.0));
-    for (int l = 0; l < census.rows(); ++l) {
+    for (int l = 0; l < census.depths(); ++l) {
         std::vector<double>& row = (*counts)[static_cast<size_t>(l)];
         double below = 0.0;  // this level, cost <= c
         for (size_t c = 0; c < costs; ++c) {
