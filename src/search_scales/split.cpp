@@ -317,31 +317,32 @@ size_t PrefixSplit::affordable_prefixes(double est, size_t prefixes,
     return std::min(prefixes, static_cast<size_t>(allowance / per_prefix));
 }
 
-PrefixSplit::Composite PrefixSplit::walk_composite(const PrefixSet& set,
+PrefixSplit::Composite PrefixSplit::walk_composite(const PrefixSet& prefix_set,
                                                    const std::vector<Enumerator::Problem>& problems,
                                                    const Vec4& target, int K, int64_t leaf_cap,
                                                    std::optional<Enumerator::Hit>& best,
-                                                   const std::vector<size_t>& prefixes, int sub) {
+                                                   const std::vector<size_t>& prefix_indices, int sub) {
     Composite out;
-    const int r = K - set.scale;
+    const int remainder_scale = K - prefix_set.scale;
     const size_t classes = GateSet::kDeterminantClasses;
     // every prefix: the problems as they are; else those of `prefixes`
-    const bool every = prefixes.size() * classes == problems.size();
+    const bool every = prefix_indices.size() * classes == problems.size();
     std::vector<Enumerator::Problem> chosen;
     if (!every)
-        for (const size_t p : prefixes)
+        for (const size_t p : prefix_indices)
             chosen.insert(chosen.end(), problems.begin() + static_cast<std::ptrdiff_t>(p * classes),
                           problems.begin() + static_cast<std::ptrdiff_t>((p + 1) * classes));
     const std::vector<Enumerator::Problem>& to_walk = every ? problems : chosen;
-    const std::vector<WalkResult> walks = enumerator_.survivors_batch(to_walk, r, leaf_cap, sub);
+    const std::vector<WalkResult> walk_results = enumerator_.survivors_batch(to_walk, remainder_scale, leaf_cap, sub);
     const size_t n = static_cast<size_t>(enumerator_.gateset().dim());
-    for (size_t w = 0; w < walks.size(); ++w) {
-        out.visited += walks[w].visited;
-        const std::vector<int64_t>& rows = walks[w].coefficients;
-        const size_t p = prefixes[w / classes];
+    
+    for (size_t w = 0; w < walk_results.size(); ++w) {
+        out.visited += walk_results[w].visited;
+        const std::vector<int64_t>& rows = walk_results[w].coefficients;
+        const size_t p = prefix_indices[w / classes];
         for (const CyclotomicMatrix& e :
-             enumerator_.matrices(rows.data(), rows.size() / n, r, to_walk[w].det_class)) {
-            const CyclotomicMatrix composite = compose(set.prefixes[p], e);
+             enumerator_.matrices(rows.data(), rows.size() / n, remainder_scale, to_walk[w].det_class)) {
+            const CyclotomicMatrix composite = compose(prefix_set.prefixes[p], e);
             const double distance = chord_distance(matrix_direction(composite), target);
             if (distance > epsilon_) continue;
             out.found = true;

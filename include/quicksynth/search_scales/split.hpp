@@ -138,7 +138,7 @@ class PrefixSplit {
     // indices into the set) and determinant class at scale K - set.scale, each
     // capped at `leaf_cap` leaves. Keeps the first cheapest P R within epsilon in
     // `best`; returns whether any was found and the leaves visited.
-    Composite walk_composite(const PrefixSet& set, const std::vector<Enumerator::Problem>& problems,
+    Composite walk_composite(const PrefixSet& prefix_set, const std::vector<Enumerator::Problem>& problems,
                              const Vec4& target, int K, int64_t leaf_cap,
                              std::optional<Enumerator::Hit>& best,
                              const std::vector<size_t>& prefixes, int sub = 0);
@@ -147,7 +147,6 @@ class PrefixSplit {
     // P R within epsilon in `best`; returns the walks' log entry.
     SearchLog walk_scale(const PrefixSet& set, const std::vector<Enumerator::Problem>& problems,
                          const Vec4& target, int K, std::optional<Enumerator::Hit>& best);
-
     // Copies the extra sets into the split's memory on the first call (split_sets()).
     void copy_extra_sets();
 
