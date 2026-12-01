@@ -29,38 +29,26 @@ namespace {
 
 constexpr double kInf = std::numeric_limits<double>::infinity();
 
-// Census cost cap to scale kmax: gates of scale <= kmax have l <= 4 kmax
-// (2 kmax on Clifford+T), which bounds E.
-int64_t census_cost_cap(const GateSet& gateset, const Price& price, int kmax) {
+// Census cost cap to scale max_scale: gates of scale <= max_scale have exponent
+// <= 4 max_scale (2 max_scale on Clifford+T), which bounds 2 n_T + 3 n_Q.
+int64_t census_cost_cap(const GateSet& gateset, const Price& price, int max_scale) {
     const int64_t t = t_syllable_cost(gateset, price);
-    if (gateset.step != 1) return t * (2 * kmax + 4);
-    return std::max<int64_t>(t * (2 * kmax + 4), (price.q * (4 * kmax + 8) + 2) / 3) + 2;
+    if (gateset.step != 1) return t * (2 * max_scale + 4);
+    return std::max<int64_t>(t * (2 * max_scale + 4), (price.q * (4 * max_scale + 8) + 2) / 3) + 2;
 }
 
 // The one-step test is optimal while sec(K+2) >= this x sec(K+1): the largest
 // census growth A_{K+1}(<= c) / A_K(<= c), against 256x (16x) the work.
 double one_step_ratio(const GateSet& gateset) { return gateset.step == 1 ? 16.2 : 4.0; }
 
-// Number of syllable-type sequences of length n with n_T T's, first type f and
-// last type l (0: T, 1: Q): C(n - 2, r_Q), read from `row` (Pascal row n - 2).
-double sequences(int n, int n_t, int f, int l, const std::vector<double>& row) {
+// Number of syllable-type sequences of n syllables with n_t T's, starting with type `first`
+// and ending with type `last` (0: T, 1: Q): C(n - 2, r_Q) from `binomials`, Pascal row n - 2.
+double type_sequences(int n, int n_t, int first, int last, const std::vector<double>& binomials) {
     const int n_q = n - n_t;
-    if (n == 1) return (f == l) && ((f == 0) == (n_t == 1)) ? 1.0 : 0.0;
-    const int r_t = n_t - (f == 0) - (l == 0);
-    const int r_q = n_q - (f == 1) - (l == 1);
-    return r_t >= 0 && r_q >= 0 ? row[static_cast<size_t>(r_q)] : 0.0;
-}
-
-// Delta-adic exponent l of a normal form a_1 b_1 ... a_n b_n kappa (n >= 1):
-// E = 2 n_T + 3 n_Q (n_T on Clifford+T), minus overlaps for a_1 = 1 and
-// kappa in <S, X>. One syllable with both is monomial.
-int exponent(bool sqrt_t, int n, int n_t, int n_q, int f, int l, bool a1_one, bool kappa_in) {
-    if (n == 1 && a1_one && kappa_in) return 0;
-    if (sqrt_t) {
-        const auto overlap = [](int type) { return syllable_exponent(true, type); };
-        return 4 + 2 * n_t + 3 * n_q - (a1_one ? overlap(f) : 0) - (kappa_in ? overlap(l) : 0);
-    }
-    return 2 + n_t - a1_one - kappa_in;
+    if (n == 1) return (first == last) && ((first == 0) == (n_t == 1)) ? 1.0 : 0.0;
+    const int r_t = n_t - (first == 0) - (last == 0);
+    const int r_q = n_q - (first == 1) - (last == 1);
+    return r_t >= 0 && r_q >= 0 ? binomials[static_cast<size_t>(r_q)] : 0.0;
 }
 
 }  // namespace
@@ -75,58 +63,74 @@ std::vector<int> stopping_extra_scales(int prefix_scale) {
     return out;
 }
 
-Census::Census(const GateSet& gateset, const Price& price, int kmax, bool by_level,
+Census::Census(const GateSet& gateset, const Price& price, int max_scale, CensusRows layout,
                std::optional<int> first_syllable)
     : sqrt_t_(gateset.step == 1),
       t_(t_syllable_cost(gateset, price)),
       q_(sqrt_t_ ? price.q : 0),
-      kmax_(kmax) {
-    if (price.t < 1 || (sqrt_t_ && price.q < 1) || kmax < 1)
-        throw std::invalid_argument("census: a positive price and kmax");
-    const int places = sqrt_t_ ? 4 : 2;
-    rows_ = (by_level ? places * kmax : kmax) + 1;
-    cmax_ = census_cost_cap(gateset, price, kmax);
-    n_.assign(static_cast<size_t>(rows_) * width(), 0.0);
-    const auto add = [&](int row, int64_t c, double v) {
-        if (v == 0.0) return;
-        if (row < rows_) n_[static_cast<size_t>(row) * width() + static_cast<size_t>(c)] += v;
-    };
-    // 24 Cliffords: 8 in <S, X> at scale 0, 16 at scale 1
-    if (!first_syllable) {
+      levels_per_row_(layout == CensusRows::by_level ? 1 : levels_per_scale(gateset)),
+      first_syllable_(first_syllable),
+      max_scale_(max_scale),
+      rows_(levels_per_scale(gateset) * max_scale / levels_per_row_ + 1),  // levels 0..L max_scale
+      cost_cap_(census_cost_cap(gateset, price, max_scale)) {
+    if (price.t < 1 || (sqrt_t_ && price.q < 1) || max_scale < 1)
+        throw std::invalid_argument("census: a positive price and max_scale");
+    counts_.assign(static_cast<size_t>(rows_) * width(), 0.0);
+    // 24 Cliffords: 8 in <S, X> at exponent 0, 16 at scale 1
+    if (!first_syllable_) {
         add(0, 0, 8);
-        add(by_level ? places : 1, 0, 16);
+        add(levels_per_scale(gateset), 0, 16);
     }
-    const int types = sqrt_t_ ? 2 : 1;
-    // Normal forms of cost <= cmax by syllable count n. `row` is Pascal row n - 2
-    // up to n_Q = q_max, exact below 2^53.
-    const int q_max = sqrt_t_ ? static_cast<int>(cmax_ / q_) : 0;
-    const int n_max = static_cast<int>(cmax_ / (sqrt_t_ ? std::min(t_, q_) : t_));
-    std::vector<double> row(static_cast<size_t>(q_max) + 1, 0.0);
-    row[0] = 1.0;
-    for (int n = 1; n <= n_max; ++n) {
-        if (n >= 3)
-            for (int r = std::min(n - 2, q_max); r > 0; --r)
-                row[static_cast<size_t>(r)] += row[static_cast<size_t>(r) - 1];
-        for (int n_q = 0; n_q <= std::min(n, q_max); ++n_q) {
-            const int n_t = n - n_q;
-            const int64_t c = t_ * n_t + q_ * n_q;
-            if (c > cmax_) continue;
-            // 2^(n-1) later connectors; Q and XQ per Q syllable
-            const int doublings = n - 1 + n_q;
-            for (int f = 0; f < types; ++f)
-                for (int l = 0; l < types; ++l) {
-                    if (first_syllable && f != *first_syllable) continue;
-                    const double s = sequences(n, n_t, f, l, row);
-                    if (s == 0.0) continue;
-                    // a_1 = 1 (one way) or SH, HS^-1 (two); kappa in <S, X> (8) or not (16)
-                    for (const bool a1_one : {true, false})
-                        for (const bool kappa_in : {true, false}) {
-                            if (first_syllable && a1_one) continue;
-                            const int e = exponent(sqrt_t_, n, n_t, n_q, f, l, a1_one, kappa_in);
-                            const int row = by_level ? e : (e + places - 1) / places;
-                            const double ways = s * (a1_one ? 1 : 2) * (kappa_in ? 8 : 16);
-                            add(row, c, std::ldexp(ways, doublings));
-                        }
+    add_normal_forms();
+}
+
+void Census::add(int exponent, int64_t cost, double forms) {
+    if (forms == 0.0) return;
+    // the first row that holds the exponent: the exponent itself by level, its scale by scale
+    const int row = (exponent + levels_per_row_ - 1) / levels_per_row_;
+    if (row < rows_)
+        counts_[static_cast<size_t>(row) * width() + static_cast<size_t>(cost)] += forms;
+}
+
+void Census::add_normal_forms() {
+    const int max_q = sqrt_t_ ? static_cast<int>(cost_cap_ / q_) : 0;
+    const int max_syllables = static_cast<int>(cost_cap_ / (sqrt_t_ ? std::min(t_, q_) : t_));
+    std::vector<double> binomials(static_cast<size_t>(max_q) + 1, 0.0);  // up to r = max_q
+    binomials[0] = 1.0;
+    for (int n = 1; n <= max_syllables; ++n) {
+        if (n >= 3)  // Pascal row n - 3 to n - 2
+            for (int r = std::min(n - 2, max_q); r > 0; --r)
+                binomials[static_cast<size_t>(r)] += binomials[static_cast<size_t>(r) - 1];
+        for (int n_q = 0; n_q <= std::min(n, max_q); ++n_q) add_forms_with(n, n_q, binomials);
+    }
+}
+
+void Census::add_forms_with(int n, int n_q, const std::vector<double>& binomials) {
+    const int n_t = n - n_q;
+    const int64_t cost = t_ * n_t + q_ * n_q;
+    if (cost > cost_cap_) return;
+    // Delta-adic exponent: 4 + 2 n_T + 3 n_Q (2 + n_T on Clifford+T), less the first
+    // syllable's exponent where a_1 = 1 and the last's where kappa is in <S, X>
+    const auto syllable = [&](int type) { return syllable_exponent(sqrt_t_, type); };
+    const int full_exponent = (sqrt_t_ ? 4 : 2) + n_t * syllable(0) + n_q * syllable(1);
+    // 2^(n - 1) later connectors; Q and XQ per Q syllable
+    const int doublings = n - 1 + n_q;
+    const int syllable_types = sqrt_t_ ? 2 : 1;
+    for (int first = 0; first < syllable_types; ++first) {
+        if (first_syllable_ && first != *first_syllable_) continue;
+        for (int last = 0; last < syllable_types; ++last) {
+            const double sequences = type_sequences(n, n_t, first, last, binomials);
+            if (sequences == 0.0) continue;
+            // a_1 = 1 (one way) or SH, HS^-1 (two); kappa in <S, X> (8) or not (16)
+            for (const bool a1_is_one : {true, false})
+                for (const bool kappa_in_sx : {true, false}) {
+                    if (first_syllable_ && a1_is_one) continue;
+                    const int lowered = full_exponent - (a1_is_one ? syllable(first) : 0) -
+                                        (kappa_in_sx ? syllable(last) : 0);
+                    // one syllable with both is monomial
+                    const int exponent = n == 1 && a1_is_one && kappa_in_sx ? 0 : lowered;
+                    const double forms = sequences * (a1_is_one ? 1 : 2) * (kappa_in_sx ? 8 : 16);
+                    add(exponent, cost, std::ldexp(forms, doublings));
                 }
         }
     }
@@ -170,7 +174,7 @@ std::array<double, 3> split_coverage(const GateSet& gateset, const Price& price,
 StoppingModel::StoppingModel(const GateSet& gateset, const Price& price, double epsilon, int start)
     : gateset_(gateset), price_(price), start_(start) {
     const Census census(gateset, price, start + model_span(gateset));
-    groups_ = census.kmax() - start + 1;
+    groups_ = census.max_scale() - start + 1;
     cmax_ = census.cost_cap();
     mu_ = ball_measure(epsilon);
     const size_t costs = static_cast<size_t>(cmax_) + 1;

@@ -56,7 +56,7 @@ class LevelGain {
 };
 
 // Census gain: gates of level l and cost c within epsilon as Poisson with mean
-// N(l, c) mu(epsilon) (Census by_level). Walks save
+// N(l, c) mu(epsilon) (Census by level). Walks save
 //   sum_{c<best} 1 - exp(-mu A(c)),
 // A(c) the gates of cost <= c they reach first. Prefix P of scale k reaches
 // U = P R, R a normal form starting with a connector, at composite level

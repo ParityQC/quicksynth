@@ -27,7 +27,7 @@ namespace {
 
 using LevelCounts = std::vector<std::vector<double>>;
 
-// Census by_level to scale `kmax`, cumulative over levels and costs: [l][c] counts
+// Census by level to scale `kmax`, cumulative over levels and costs: [l][c] counts
 // the gates of level <= l and cost <= c (with `first_syllable`, the remainders that
 // start with a connector and that syllable type). Cached (LRU of 24); thread-safe.
 std::shared_ptr<const LevelCounts> level_counts(const GateSet& gateset, const Price& price,
@@ -40,7 +40,7 @@ std::shared_ptr<const LevelCounts> level_counts(const GateSet& gateset, const Pr
                   first_syllable.value_or(-1)};
     std::lock_guard<std::mutex> lock(mutex);
     if (auto* hit = cache.find(key)) return *hit;
-    const Census census(gateset, price, kmax, true, first_syllable);
+    const Census census(gateset, price, kmax, CensusRows::by_level, first_syllable);
     const size_t costs = static_cast<size_t>(census.cost_cap()) + 1;
     auto counts = std::make_shared<LevelCounts>(static_cast<size_t>(census.rows()),
                                                 std::vector<double>(costs, 0.0));

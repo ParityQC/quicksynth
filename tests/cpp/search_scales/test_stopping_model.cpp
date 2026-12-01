@@ -298,7 +298,7 @@ TEST_CASE("the census by level sums to the census by scale") {
         const int kmax = 6;
         const int L = levels_per_scale(g);
         const Census scales(g, price, kmax);
-        const Census levels(g, price, kmax, true);
+        const Census levels(g, price, kmax, CensusRows::by_level);
         REQUIRE(levels.rows() == L * kmax + 1);
         CHECK(levels.cost_cap() == scales.cost_cap());
         for (int64_t c = 0; c <= scales.cost_cap(); ++c) {
