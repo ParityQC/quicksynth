@@ -15,6 +15,7 @@
 #include "quicksynth/policy.hpp"
 #include "quicksynth/search_scales/scan.hpp"
 #include "quicksynth/search_scales/stopping_rule.hpp"
+#include "quicksynth/search_scales/time_model.hpp"
 #include "quicksynth/synthesise.hpp"
 
 #include <doctest/doctest.h>

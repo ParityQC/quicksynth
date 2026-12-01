@@ -16,9 +16,10 @@
 
 #include "quicksynth/enumerate_lattice/search_region.hpp"
 #include "quicksynth/price_candidates/price.hpp"
+#include "quicksynth/search_scales/level_gain.hpp"
 #include "quicksynth/search_scales/level_search.hpp"
 #include "quicksynth/search_scales/scan_then_split.hpp"
-#include "quicksynth/search_scales/stopping_rule.hpp"
+#include "quicksynth/search_scales/time_model.hpp"
 
 #include <doctest/doctest.h>
 

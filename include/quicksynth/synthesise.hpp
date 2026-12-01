@@ -39,6 +39,7 @@
 #include "quicksynth/policy.hpp"
 #include "quicksynth/search_scales/scan_then_split.hpp"
 #include "quicksynth/search_scales/stopping_rule.hpp"
+#include "quicksynth/search_scales/stopping_model.hpp"
 #include "quicksynth/price_candidates/price.hpp"
 #include "quicksynth/data_structures/cost_ball.hpp"
 #include "quicksynth/data_structures/gate_set.hpp"

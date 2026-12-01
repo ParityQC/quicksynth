@@ -18,6 +18,7 @@
 
 #include "quicksynth/search_scales/scan.hpp"
 #include "quicksynth/search_scales/stopping_rule.hpp"
+#include "quicksynth/search_scales/stopping_model.hpp"
 #include "quicksynth/enumerate_lattice/search_region.hpp"
 #include "quicksynth/enumerate_lattice/enumerator.hpp"
 #include "quicksynth/price_candidates/price.hpp"

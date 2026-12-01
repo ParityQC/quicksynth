@@ -10,6 +10,7 @@
 #include "quicksynth/search_scales/split.hpp"
 
 #include "quicksynth/search_scales/scale_bound.hpp"
+#include "quicksynth/search_scales/time_model.hpp"
 #include "quicksynth/support/clock.hpp"
 
 #include <algorithm>

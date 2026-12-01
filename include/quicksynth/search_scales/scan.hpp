@@ -14,6 +14,7 @@
 #pragma once
 
 #include "quicksynth/search_scales/stopping_rule.hpp"
+#include "quicksynth/search_scales/stopping_model.hpp"
 #include "quicksynth/enumerate_lattice/enumerator.hpp"
 #include "quicksynth/price_candidates/price.hpp"
 #include "quicksynth/data_structures/gate_set.hpp"

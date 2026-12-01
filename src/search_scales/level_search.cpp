@@ -9,8 +9,9 @@
 
 #include "quicksynth/search_scales/level_search.hpp"
 
+#include "quicksynth/search_scales/level_gain.hpp"
 #include "quicksynth/search_scales/scale_bound.hpp"
-#include "quicksynth/search_scales/stopping_rule.hpp"
+#include "quicksynth/search_scales/time_model.hpp"
 #include "quicksynth/enumerate_lattice/search_region.hpp"
 
 #include <algorithm>

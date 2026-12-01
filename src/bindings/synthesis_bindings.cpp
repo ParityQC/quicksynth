@@ -13,6 +13,7 @@
 #include "quicksynth/policy.hpp"
 #include "quicksynth/synthesise.hpp"
 #include "quicksynth/synthesise_rotation/rotation_search.hpp"
+#include "quicksynth/search_scales/time_model.hpp"
 
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
