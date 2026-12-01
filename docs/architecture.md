@@ -273,7 +273,11 @@ runs with larger budgets and deeper prefixes. Most calls answer in the first.
 
 A call has 4 stages for ε >= 1e-7 and 3 below. Each stage splits with the
 prefix sets of its scale and every shallower one, except on Clifford+T below
-1e-8, where it takes only its own scale's cosets. Each stage:
+1e-8, where it takes only its own scale's cosets. Those are all the cosets of
+the scale, so a composite level walked with every prefix and no capped walk
+holds every element any stage's composite there reaches. Where a stage without
+an answer walked levels that way, the next stage's split starts past them
+instead of walking them again. Each stage:
 
 1. polls the interrupt check and the time limit,
 2. takes the prefix ball of `split_radius` levels, from the cache or built,

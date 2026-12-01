@@ -54,6 +54,7 @@ ScanThenSplit::ScanThenSplit(double epsilon, GateSet gateset, Price price, int t
               ? (settings.level_search_rate ? settings.level_search_rate : settings.scan.rate)
               : std::nullopt),
       skip_setup_levels_(settings.skip_setup_levels),
+      covered_(settings.covered),
       scan_(epsilon, gateset, price, threads, settings.scan) {
     if (!ball) return;
     const int prefix_scale =
@@ -100,9 +101,12 @@ ScanThenSplit::Result ScanThenSplit::run(const Unitary& V, const ScaleScan::Prog
         // Finer levels start past the scan; Clifford+T starts at the first hit
         // level (its pinned replays depend on it).
         const bool from_hit = L == 1 || scan_.enumerator().gateset().step != 1;
+        std::optional<int> start = split_start(s, from_hit);
+        if (start && covered_ && covered_->first <= *start && *start <= covered_->second)
+            start = covered_->second + 1;
         r = split_->run(V, split_levels_ ? *split_levels_ : L * (kFixedSplitScales - 1) + 1,
-                        split_start(s, from_hit),
-                        s.best ? std::optional<int64_t>(s.best->cost.value) : std::nullopt);
+                        start, s.best ? std::optional<int64_t>(s.best->cost.value) : std::nullopt);
+        out.split_complete = r.complete;
     }
     // log best cost includes the scan's answer (the fixed split's log omits it)
     for (SearchLog e : r.log) {

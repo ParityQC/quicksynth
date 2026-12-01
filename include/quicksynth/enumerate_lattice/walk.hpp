@@ -78,6 +78,7 @@ struct WalkInputs {
 struct WalkResult {
     std::vector<int64_t> coefficients;  // flat, n per survivor, power basis
     int64_t visited = 0;                // leaves of the enumeration tree
+    bool capped = false;                // stopped at the leaf or node cap: points may be missing
 };
 
 // Every point of the lattice in all the forms of `inputs`, filtered at the

@@ -41,6 +41,7 @@ struct SearchLog {
     double seconds = 0.0;
     double estimated = 0.0;  // estimated points: est(K), or walks x est(K - k)
     int64_t points = 0;      // leaves walked
+    int64_t capped = 0;      // split composites: walks stopped at their leaf or node cap
     // best cost after this step; includes the scan's answer except in
     // PrefixSplit::run
     std::optional<int64_t> best_cost;

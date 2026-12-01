@@ -25,6 +25,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <tuple>
+#include <utility>
 
 namespace quicksynth {
 
@@ -358,6 +359,12 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
         bound->log = std::move(out.log);
         return *bound;
     };
+    // Clifford+T below kDeeperEpsilon every stage splits with every coset of its
+    // prefix scale, so a composite level walked completely holds the elements any
+    // stage's composite there reaches (delta-level <= 2K - 1 at composite scale K).
+    // Levels a stage without an answer walked completely are skipped later.
+    const bool all_cosets = !use_q && epsilon < kDeeperEpsilon;
+    std::optional<std::pair<int, int>> covered;
     for (size_t i = 1; i <= n; ++i) {
         poll_interrupt();
         const Stage& stage = all[i - 1];
@@ -369,8 +376,10 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
                                    s.time_limit_text + " s)");
         }
         auto ball = stage_ball(epsilon, stage.settings.prefix_scale.value());
-        ScanThenSplit search(target, s.gateset, price_, std::max(1, s.workers), ball,
-                             stage.settings, stopping_ball(stage.settings));
+        ScanThenSplit::Settings settings = stage.settings;
+        if (all_cosets) settings.covered = covered;
+        ScanThenSplit search(target, s.gateset, price_, std::max(1, s.workers), ball, settings,
+                             stopping_ball(stage.settings));
         ScaleScan::Progress progress;
         if (s.verbose)
             progress = [](const Enumerator::Result& r, double est) {
@@ -386,7 +395,18 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
                            stage.changes + ": cost " +
                            (found.best ? std::to_string(found.best->cost.value) : "None"),
                        false);
-        if (!found.best) continue;
+        if (!found.best) {
+            // a stage that completes no level keeps the earlier levels
+            if (const auto& c = found.split_complete) {
+                if (covered && c->first <= covered->second + 1 && covered->first <= c->second + 1)
+                    covered = std::make_pair(std::min(covered->first, c->first),
+                                             std::max(covered->second, c->second));
+                else
+                    covered = c;
+            }
+            continue;
+        }
+        covered.reset();  // an answer accept() rejects: the next stage walks as before
         const CyclotomicMatrix& e = found.best->element;
         // Clifford+T spells at t_cost 1, so no Q (T becomes Q Q only if
         // t_cost >= 2 q_cost).

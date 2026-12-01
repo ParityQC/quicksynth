@@ -41,6 +41,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace quicksynth {
@@ -92,11 +93,18 @@ class ScanThenSplit {
         bool level_search = true;
         std::optional<double> level_search_rate;
         bool skip_setup_levels = true;  // LevelSearch::Settings
+        // fixed split: composite levels [first, last] an earlier stage without an
+        // answer walked completely with every coset of its prefix scale, so this
+        // stage's composites there find nothing; the split starts past them when
+        // they include its start
+        std::optional<std::pair<int, int>> covered;
     };
     struct Result {
         std::optional<Enumerator::Hit> best;
         SearchSummary summary;
         std::vector<SearchLog> log;  // scan walks, then split composite scales
+        // fixed split: PrefixSplit::Result::complete, for a later stage's `covered`
+        std::optional<std::pair<int, int>> split_complete;
     };
 
     // `ball` supplies the split's prefixes (null: scan only). The model stopping rule
@@ -115,6 +123,7 @@ class ScanThenSplit {
     std::optional<int> split_levels_;
     std::optional<double> level_search_rate_;  // none: no LevelSearch
     bool skip_setup_levels_;
+    std::optional<std::pair<int, int>> covered_;
     ScaleScan scan_;
     std::unique_ptr<PrefixSplit> split_;
 };

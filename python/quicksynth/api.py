@@ -255,7 +255,8 @@ class SynthesisResult:
     per scan walk (scale, determinant class) and split composite scale: ``stage``,
     ``search``, ``scale``, ``parity`` or ``prefix_scale``, ``seconds``,
     ``estimated_points``, ``points`` (leaves), ``best_cost`` (None before any
-    answer). The z-rotation path (stage 0, ``search`` ``"rotation"``) logs one
+    answer); a split composite whose walks stopped at their leaf or node cap also
+    has ``capped``, their number. The z-rotation path (stage 0, ``search`` ``"rotation"``) logs one
     per level and class, with ``sub``, ``points`` (body points) and the counts
     ``candidates``, ``solvable``, ``undecided``, ``capped`` and ``pricings``."""
     search: dict[str, Any] | None = field(default=None, compare=False, repr=False)
