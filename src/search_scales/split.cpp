@@ -240,19 +240,19 @@ PrefixSplit::Result PrefixSplit::run_one(const Unitary& V, const PrefixSet& set,
         if (stops_before(l, static_cast<double>(walks) * est, out.best)) break;
         if (out.best && (!best_cost || out.best->cost.value < *best_cost))
             best_cost = out.best->cost.value;
-        const size_t walked = affordable_prefixes(est, prefixes.size(), best_cost);
-        if (walked == 0) break;
-        const size_t count = walked * static_cast<size_t>(det_classes);
+        const size_t num_walkable_prefixes = affordable_prefixes(est, prefixes.size(), best_cost);
+        if (num_walkable_prefixes == 0) break;
+        const size_t count = num_walkable_prefixes * static_cast<size_t>(det_classes);
         const double composite_start = steady_seconds();
         const Composite c = walk_composite(set, problems, target, remainder.K + k, walk_budget,
-                                           out.best, first_prefixes(walked), remainder.sub);
+                                           out.best, first_prefixes(num_walkable_prefixes), remainder.sub);
         const double spent = steady_seconds() - composite_start;
         const std::optional<int64_t> best =
             out.best ? std::optional<int64_t>(out.best->cost.value) : std::nullopt;
         out.log.push_back(composite_log(remainder.K + k, k, spent, static_cast<double>(count) * est,
                                         c.visited, best, remainder.sub));
         // a level the rate rule walks in part is the last
-        if (walked < prefixes.size()) break;
+        if (num_walkable_prefixes < prefixes.size()) break;
         if (c.found && !first_hit) first_hit = l;
         // `scales` levels walked from the first hit
         if (first_hit && l - *first_hit + 1 >= scales) break;
@@ -302,7 +302,8 @@ SearchLog PrefixSplit::walk_level(const Prefixed& p, int l, const std::vector<si
     return composite_log(at.remainder.K + k, k, spent, walks * at.est, c.visited, cost,
                          at.remainder.sub);
 }
-
+// Select the prefixes that fit into the time budget. If partial is off and the number of prefixes
+// does not fit, return 0. Otherwise return the part of the prefixes that fit into the time budget. If there is no time budget, return all
 size_t PrefixSplit::affordable_prefixes(double est, size_t prefixes,
                                         std::optional<int64_t> best_cost) const {
     if (!settings_.rate || !best_cost) return prefixes;
@@ -331,15 +332,15 @@ PrefixSplit::Composite PrefixSplit::walk_composite(const PrefixSet& set,
         for (const size_t p : prefixes)
             chosen.insert(chosen.end(), problems.begin() + static_cast<std::ptrdiff_t>(p * classes),
                           problems.begin() + static_cast<std::ptrdiff_t>((p + 1) * classes));
-    const std::vector<Enumerator::Problem>& walked = every ? problems : chosen;
-    const std::vector<WalkResult> walks = enumerator_.survivors_batch(walked, r, leaf_cap, sub);
+    const std::vector<Enumerator::Problem>& to_walk = every ? problems : chosen;
+    const std::vector<WalkResult> walks = enumerator_.survivors_batch(to_walk, r, leaf_cap, sub);
     const size_t n = static_cast<size_t>(enumerator_.gateset().dim());
     for (size_t w = 0; w < walks.size(); ++w) {
         out.visited += walks[w].visited;
         const std::vector<int64_t>& rows = walks[w].coefficients;
         const size_t p = prefixes[w / classes];
         for (const CyclotomicMatrix& e :
-             enumerator_.matrices(rows.data(), rows.size() / n, r, walked[w].det_class)) {
+             enumerator_.matrices(rows.data(), rows.size() / n, r, to_walk[w].det_class)) {
             const CyclotomicMatrix composite = compose(set.prefixes[p], e);
             const double distance = chord_distance(matrix_direction(composite), target);
             if (distance > epsilon_) continue;
