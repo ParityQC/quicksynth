@@ -9,7 +9,11 @@
 
 #include "quicksynth/policy.hpp"
 
-#include "quicksynth/search_scales/scan.hpp"
+#include "quicksynth/search_scales/fixed_rule.hpp"
+#include "quicksynth/search_scales/stopping_model.hpp"
+#include "quicksynth/search_scales/time_model.hpp"
+#include "quicksynth/enumerate_lattice/search_region.hpp"
+#include "quicksynth/data_structures/prefix_sets.hpp"
 #include "quicksynth/support/host.hpp"
 
 #include <optional>
@@ -17,11 +21,79 @@
 
 namespace quicksynth {
 
-std::vector<Stage> stages(double epsilon, const GateSet& gateset,
-                          const ScanThenSplit::Settings& first) {
+int prefix_scale_for(double epsilon, const GateSet& gateset) {
+    if (epsilon >= kDeepEpsilon) return 2;
+    if (gateset.step == 1) return 3;
+    return epsilon >= kDeeperEpsilon ? 4 : 6;
+}
+
+double split_budget_for(double epsilon) {
+    return epsilon >= kDeepEpsilon ? kSplitPointBudget : 3e8;
+}
+
+std::vector<int> split_scales(const StageSettings& stage, int scale) {
+    return stage.fallback_scales ? prefix_scales(scale) : std::vector<int>{scale};
+}
+
+SearchSettings stage_search(const StageSettings& stage, double epsilon, const CostBall* ball,
+                            const CostBall* stopping_ball) {
+    const GateSet& gateset = stage.gateset;
+    SearchSettings out;
+    out.epsilon = epsilon;
+    out.gateset = gateset;
+    out.price = stage.price;
+    out.threads = stage.threads;
+    out.incumbent = stage.scan.incumbent;
+    // The rule: the model rule where asked for and the price has a model, else the level
+    // search on finer levels of Clifford+sqrt(T) with a rate, else the fixed rule.
+    const bool model = stage.scan.stopping_rule == StoppingRule::model &&
+                       has_stopping_model(gateset, stage.price, epsilon);
+    out.levels = stage.scan.fine_levels && !model ? levels_per_scale(gateset) : 1;
+    const std::optional<double> level_rate =
+        stage.level_search ? (stage.level_search_rate ? stage.level_search_rate : stage.scan.rate)
+                           : std::nullopt;
+    if (model)
+        out.rule = SearchRule::model;
+    else if (level_rate && out.levels > 1 && gateset.step == 1)
+        out.rule = SearchRule::levels;
+    else
+        out.rule = SearchRule::fixed;
+
+    out.scan.point_budget = stage.scan.point_budget;
+    out.scan.rate = stage.scan.rate;
+    out.scan.throughput =
+        stage.scan.throughput ? *stage.scan.throughput : reference_throughput(gateset);
+    out.scan.extra_levels =
+        stage.scan.extra_levels ? *stage.scan.extra_levels : out.levels * stage.scan.extra_scales;
+
+    out.split.point_budget = stage.split_budget ? *stage.split_budget : split_budget_for(epsilon);
+    out.split.rate = stage.split_rate;
+    out.split.partial = stage.split_partial;
+    out.split.levels =
+        stage.split_levels ? *stage.split_levels : out.levels * (kFixedSplitScales - 1) + 1;
+    out.split.below = stage.split_below;
+    if (ball) {
+        const int prefix_scale =
+            stage.prefix_scale ? *stage.prefix_scale : prefix_scale_for(epsilon, gateset);
+        out.split.sets = ball->prefix_sets(split_scales(stage, prefix_scale), stage.max_prefixes);
+        const std::vector<int> more = stopping_extra_scales(prefix_scale);
+        if (model && !more.empty()) {
+            const PrefixSets& extra =
+                (stopping_ball ? *stopping_ball : *ball).prefix_sets(more, stage.max_prefixes);
+            out.split.sets.insert(out.split.sets.end(), extra.begin(), extra.end());
+        }
+    }
+
+    out.level_search.rate = level_rate.value_or(0.0);
+    out.level_search.skip_setup_levels = stage.skip_setup_levels;
+    return out;
+}
+
+std::vector<Stage> stages(double epsilon, const StageSettings& first) {
+    const GateSet& gateset = first.gateset;
     const int base = prefix_scale_for(epsilon, gateset);
     const int top = gateset.step != 1 && base >= 4 ? base + 1 : 4;
-    ScanThenSplit::Settings later = first;
+    StageSettings later = first;
     later.scan.stopping_rule = StoppingRule::fixed;
     later.scan.point_budget = kPointBudget;
     later.max_prefixes = std::nullopt;

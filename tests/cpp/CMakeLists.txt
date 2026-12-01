@@ -32,9 +32,9 @@ set(_QUICKSYNTH_TESTS
   solve_norm_equation/fp_poly_oracle.cpp
   solve_norm_equation/test_integer_factor.cpp solve_norm_equation/test_prime_field.cpp
   solve_norm_equation/test_prime_ideals.cpp solve_norm_equation/test_relative_norm.cpp
-  search_scales/replay.cpp search_scales/test_level_gain.cpp search_scales/test_level_search.cpp
-  search_scales/test_scan.cpp search_scales/test_scan_then_split.cpp search_scales/test_split.cpp
-  search_scales/test_stopping_model.cpp search_scales/test_stopping_rule.cpp
+  search_scales/replay.cpp search_scales/test_fixed_rule.cpp search_scales/test_level_gain.cpp
+  search_scales/test_level_search.cpp search_scales/test_model_rule.cpp
+  search_scales/test_search.cpp search_scales/test_stopping_model.cpp
   search_scales/test_time_model.cpp
   enumerate_lattice/test_enumerator.cpp enumerate_lattice/test_lll.cpp
   enumerate_lattice/test_search_region.cpp enumerate_lattice/test_setup.cpp

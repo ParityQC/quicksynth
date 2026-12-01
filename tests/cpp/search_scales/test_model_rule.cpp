@@ -7,32 +7,28 @@
 //
 // ===----------------------------------------------------------------------===//
 
-// The stopping rules in the scan: the fixed rule's default, the model rule's bound and
-// value test, and the fixed rule where the price has no model.
+// The model stopping rule: its bound, its scan against the fixed rule's, the fixed rule
+// where the price has no model, the scan's log, and its split against complete enumeration.
 
 #include "fixtures.hpp"
 #include "oracles.hpp"
 #include "search_scales/replay.hpp"
 
-#include "quicksynth/enumerate_lattice/search_region.hpp"
-#include "quicksynth/enumerate_lattice/enumerator.hpp"
+#include "quicksynth/policy.hpp"
+#include "quicksynth/search_scales/model_rule.hpp"
 #include "quicksynth/search_scales/scale_bound.hpp"
-#include "quicksynth/search_scales/scan.hpp"
+#include "quicksynth/search_scales/search.hpp"
 #include "quicksynth/search_scales/stopping_model.hpp"
-#include "quicksynth/search_scales/stopping_rule.hpp"
+#include "quicksynth/enumerate_lattice/enumerator.hpp"
+#include "quicksynth/enumerate_lattice/search_region.hpp"
+#include "quicksynth/data_structures/cost_ball.hpp"
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
-#include <array>
-#include <cmath>
-#include <functional>
-#include <initializer_list>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <set>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -48,23 +44,35 @@ std::shared_ptr<const StoppingModel> model_of(int step, int64_t t, int64_t q, do
     return stopping_model(g, {t, q}, eps, SearchRegion(eps, g).first_scale());
 }
 
-ScaleScan scan_of(const GateSet& g, const Price& price, StoppingRule stopping_rule,
-                  std::optional<double> throughput = std::nullopt) {
-    ScaleScan::Settings s;
-    s.stopping_rule = stopping_rule;
-    s.throughput = throughput;
-    return ScaleScan(1e-3, g, price, 1, s);
+StageSettings stage_with(const GateSet& g, const Price& price, StoppingRule stopping_rule,
+                         std::optional<double> throughput = std::nullopt) {
+    StageSettings s = stage_of(g, price);
+    s.scan.stopping_rule = stopping_rule;
+    s.scan.throughput = throughput;
+    return s;
+}
+
+// The scan alone at 1e-3 around V.
+Scanned scan_of(const GateSet& g, const Price& price, StoppingRule stopping_rule, const Unitary& V,
+                std::optional<double> throughput = std::nullopt) {
+    return scan_stage(stage_with(g, price, stopping_rule, throughput), 1e-3, V);
+}
+
+// A search at 1e-3, for its rule and bound.
+Search search_of(const GateSet& g, const Price& price, StoppingRule stopping_rule) {
+    return Search(stage_search(stage_with(g, price, stopping_rule), 1e-3, nullptr),
+                  calibration_targets()[0]);
 }
 
 }  // namespace
 
 TEST_CASE("the integer bound is never weaker than the fixed one") {
     for (const Price& price : {Price{1, 1}, Price{1, 3}, Price{2, 3}, Price{2, 5}, Price{1, 2}}) {
-        const ScaleScan fixed = scan_of(GateSet::sqrt_t(), price, StoppingRule::fixed);
-        const ScaleScan model = scan_of(GateSet::sqrt_t(), price, StoppingRule::model);
+        const Search fixed = search_of(GateSet::sqrt_t(), price, StoppingRule::fixed);
+        const Search model = search_of(GateSet::sqrt_t(), price, StoppingRule::model);
         for (int K = 2; K < 30; ++K) {
-            CHECK(model.scale_lower_bound(K) >= fixed.scale_lower_bound(K));
-            CHECK(model.scale_lower_bound(K) ==
+            CHECK(model.scan_bound(K) >= fixed.scan_bound(K));
+            CHECK(model.scan_bound(K) ==
                   static_cast<double>(integer_scale_bound(GateSet::sqrt_t(), price, K)));
         }
     }
@@ -80,20 +88,16 @@ TEST_CASE("Clifford+T ignores the price's q") {
     const Unitary& V = calibration_targets()[57];
     std::set<std::optional<int64_t>> costs;
     for (int64_t q : {0, 3})
-        for (StoppingRule w : {StoppingRule::fixed, StoppingRule::model}) {
-            const ScaleScan::Result r = scan_of(GateSet::clifford_t(), {1, q}, w).run(V);
-            costs.insert(best_cost(r.best));
-        }
+        for (StoppingRule w : {StoppingRule::fixed, StoppingRule::model})
+            costs.insert(best_cost(scan_of(GateSet::clifford_t(), {1, q}, w, V).scan.best));
     CHECK(costs.size() == 1);
 }
 
-// --- stopping rule in the scan --------------------------------------------------------
-
 TEST_CASE("the scan's own default is the fixed stopping rule") {
     // QuickSynth's default is the model stopping rule (test_policy.cpp)
-    CHECK(ScaleScan::Settings{}.stopping_rule == StoppingRule::fixed);
-    CHECK(scan_of(GateSet::sqrt_t(), {1, 3}, StoppingRule::model).model() != nullptr);
-    CHECK(scan_of(GateSet::sqrt_t(), {1, 3}, StoppingRule::fixed).model() == nullptr);
+    CHECK(StageSettings{}.scan.stopping_rule == StoppingRule::fixed);
+    CHECK(search_of(GateSet::sqrt_t(), {1, 3}, StoppingRule::model).model() != nullptr);
+    CHECK(search_of(GateSet::sqrt_t(), {1, 3}, StoppingRule::fixed).model() == nullptr);
 }
 
 TEST_CASE("a price beyond the model's cost cap runs the fixed stopping rule") {
@@ -114,11 +118,11 @@ TEST_CASE("a price beyond the model's cost cap runs the fixed stopping rule") {
     for (const GateSet& g : {GateSet::sqrt_t(), GateSet::clifford_t()}) {
         INFO(g.name());
         const Price price = g.step == 1 ? Price{1, 1000000000} : Price{1000000, 3};
-        const ScaleScan::Result fixed = scan_of(g, price, StoppingRule::fixed).run(V);
-        const ScaleScan::Result model = scan_of(g, price, StoppingRule::model).run(V);
-        REQUIRE(fixed.best.has_value());
-        REQUIRE(model.best.has_value());
-        CHECK(model.best->cost.value == fixed.best->cost.value);
+        const Scanned fixed = scan_of(g, price, StoppingRule::fixed, V);
+        const Scanned model = scan_of(g, price, StoppingRule::model, V);
+        REQUIRE(fixed.scan.best.has_value());
+        REQUIRE(model.scan.best.has_value());
+        CHECK(model.scan.best->cost.value == fixed.scan.best->cost.value);
         REQUIRE(model.log.size() == fixed.log.size());
         for (size_t i = 0; i < fixed.log.size(); ++i)
             CHECK(model.log[i].scale == fixed.log[i].scale);
@@ -132,10 +136,9 @@ TEST_CASE("the log records every walk of the scan") {
             INFO(g.name(), " ", w == StoppingRule::model ? "model" : "fixed");
             const Price price = g.step == 1 ? Price{1, 3} : Price{1, 1};
             std::vector<Enumerator::Result> walks;
-            const ScaleScan::Result r =
-                scan_of(g, price, w).run(V, [&](const Enumerator::Result& walk, double) {
-                    walks.push_back(walk);
-                });
+            const Scanned r =
+                scan_stage(stage_with(g, price, w), 1e-3, V,
+                           [&](const Enumerator::Result& walk, double) { walks.push_back(walk); });
             REQUIRE(r.log.size() == walks.size());
             double estimated = 0;
             std::vector<int64_t> costs;
@@ -151,9 +154,9 @@ TEST_CASE("the log records every walk of the scan") {
             }
             CHECK(std::is_sorted(costs.rbegin(), costs.rend()));
             REQUIRE_FALSE(costs.empty());
-            REQUIRE(r.best.has_value());
-            CHECK(costs.back() == r.best->cost.value);
-            CHECK(close(estimated, r.estimated_points, 1e-6));
+            REQUIRE(r.scan.best.has_value());
+            CHECK(costs.back() == r.scan.best->cost.value);
+            CHECK(close(estimated, r.scan.estimated_points, 1e-6));
         }
 }
 
@@ -166,8 +169,8 @@ TEST_CASE("the model scan stops at the bound or the value test") {
             const auto label = g.name();  // C++17: INFO cannot capture a binding
             INFO(label, " calibration target ", i);
             const Unitary& V = calibration_targets()[i];
-            const ScaleScan::Result fixed = scan_of(g, price, StoppingRule::fixed, 7.9e6).run(V);
-            const ScaleScan::Result model = scan_of(g, price, StoppingRule::model, 7.9e6).run(V);
+            const ScanState fixed = scan_of(g, price, StoppingRule::fixed, V, 7.9e6).scan;
+            const ScanState model = scan_of(g, price, StoppingRule::model, V, 7.9e6).scan;
             CHECK(model.first_hit_scale == fixed.first_hit_scale);
             REQUIRE(fixed.best.has_value());
             REQUIRE(model.best.has_value());
@@ -179,6 +182,53 @@ TEST_CASE("the model scan stops at the bound or the value test") {
                 CHECK(model.best->cost.value == fixed.best->cost.value);
             }
         }
+}
+
+TEST_CASE("a model split finds nothing cheaper than complete enumeration of its scales") {
+    // 240 scale-2 prefixes, budget for L+1..L+3; complete enumeration of
+    // L..L+3 is at least as cheap
+    CostBall ball({1, 1});
+    ball.build(6);
+    int walked = 0;
+    for (double eps : {3e-2, 1e-2}) {
+        Enumerator enumerator(eps, GateSet::sqrt_t(), {1, 1}, 1, {});
+        const int L = enumerator.first_scale();
+        for (size_t i = 42; i < 46; ++i) {
+            INFO(eps, " calibration target ", i);
+            const Unitary& V = calibration_targets()[i];
+            std::optional<Enumerator::Hit> complete;  // cheapest over L..L+3
+            for (int K = L; K < L + 4; ++K)
+                for (int det_class : {0, 1})
+                    for (const Enumerator::Hit& h : enumerator.enumerate(V, K, det_class).hits)
+                        if (!complete || h.cost.value < complete->cost.value) complete = h;
+            const PrefixSets sets = ball.prefix_sets({2}, std::nullopt);
+            REQUIRE(sets[0]->prefixes.size() == 240);
+            const double walks = 2.0 * 240;
+            SearchSettings s;
+            s.epsilon = eps;
+            s.price = {1, 1};
+            s.rule = SearchRule::model;
+            s.split.sets = sets;
+            s.split.point_budget = walks * enumerator.estimate_points(L + 1) * 1.001;
+            Search search(s, V);
+            REQUIRE(search.model() != nullptr);
+            search.walk_scan(L);  // scale L walked in full
+            split_model(search, false);
+            const SearchResult r = search.result();
+            bool split = false;
+            for (const SearchLog& e : r.log)
+                if (e.prefix_scale) {
+                    CHECK(std::set<int>{L + 1, L + 2, L + 3}.count(e.scale) == 1);
+                    split = true;
+                }
+            if (split) ++walked;
+            const std::optional<int64_t> final_cost = best_cost(r.best);
+            if (!final_cost) continue;
+            REQUIRE(complete.has_value());
+            CHECK(complete->cost.value <= *final_cost);
+        }
+    }
+    CHECK(walked > 0);
 }
 
 }  // namespace quicksynth::test
