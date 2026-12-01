@@ -362,7 +362,7 @@ LoewnerEllipsoid SearchRegion::ellipsoid(const Vec4& target, int denominator_exp
 }
 
 WalkLattice SearchRegion::walk_lattice(const std::vector<double>& E) const {
-    return {gateset_.dim(), E.data(), s_min_, kUnitTolerance};
+    return {gateset_.dim(), E.data(), s_min_, kUnitTolerance, true};
 }
 
 std::vector<double> embedding(const GateSet& gateset, int K) {

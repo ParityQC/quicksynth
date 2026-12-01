@@ -94,7 +94,8 @@ class SearchRegion {
 
     // The lattice at the scale whose embedding is E, with this region's leaf
     // tests: the cap y_0 . v >= s_min() and |y_p|^2 = 1 at every place, up to a
-    // tolerance. A view of E, which must outlive it.
+    // tolerance, after the exact test of WalkLattice::unit_columns. A view of
+    // E, which must outlive it.
     WalkLattice walk_lattice(const std::vector<double>& E) const;
 
     // The ellipsoid the walk encloses the cap in: the smallest of those around a box, a cylinder
