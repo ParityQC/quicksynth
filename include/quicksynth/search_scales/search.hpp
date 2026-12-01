@@ -182,6 +182,13 @@ class Search {
     };
     // Built on the set's first walk.
     const Remainders& remainders(size_t set);
+    // Keeps prefix e for each survivor e of a remainder walk at scale r within epsilon of V,
+    // the cheapest as split_best_. Returns whether any was within epsilon.
+    bool keep_split_hits(const CyclotomicMatrix& prefix, const WalkResult& walk, int r,
+                         int det_class);
+    // Logs a split walk at `at` of a set of `prefix_scale`.
+    void log_split_walk(int prefix_scale, const SplitLevel& at,
+                        const std::vector<WalkResult>& walks, double seconds);
     // The split's lattice and remainder slots for settings_.split.sets.
     void prepare_split();
 

@@ -50,6 +50,19 @@ std::optional<int64_t> cheaper_cost(const std::optional<Enumerator::Hit>& a,
     return std::min(a->cost.value, b->cost.value);
 }
 
+// The problems of `prefixes`, in the layout of Search::remainders: kDeterminantClasses per
+// prefix.
+std::vector<Enumerator::Problem> problems_of(const std::vector<Enumerator::Problem>& problems,
+                                             const std::vector<size_t>& prefixes) {
+    const size_t det_classes = GateSet::kDeterminantClasses;
+    std::vector<Enumerator::Problem> chosen;
+    chosen.reserve(prefixes.size() * det_classes);
+    for (const size_t p : prefixes)
+        chosen.insert(chosen.end(), problems.begin() + static_cast<std::ptrdiff_t>(p * det_classes),
+                      problems.begin() + static_cast<std::ptrdiff_t>((p + 1) * det_classes));
+    return chosen;
+}
+
 }  // namespace
 
 Search::Search(SearchSettings settings, const Unitary& V, ScanProgress progress)
@@ -92,21 +105,21 @@ void Search::walk_scan(int l) {
     const double est = scan_lattice_.estimate_points(K, sub);
     bool hit_here = false;
     for (int det_class = 0; det_class < det_classes; ++det_class) {
-        const Enumerator::Result r = scan_lattice_.enumerate(V_, K, det_class, sub);
-        hit_here = hit_here || !r.hits.empty();
-        for (const Enumerator::Hit& h : r.hits)
+        const Enumerator::Result result = scan_lattice_.enumerate(V_, K, det_class, sub);
+        hit_here = hit_here || !result.hits.empty();
+        for (const Enumerator::Hit& h : result.hits)
             if (!scan_.best || h.cost.value < scan_.best->cost.value) scan_.best = h;
         SearchLog entry;
         entry.scale = K;
         entry.sub = sub;
         entry.det_class = det_class;
-        entry.seconds = r.seconds;
+        entry.seconds = result.seconds;
         entry.estimated = est;
-        entry.points = r.points;
+        entry.points = result.points;
         entry.best_cost = best_cost();
         log_.push_back(entry);
         scan_.scales.push_back(K);
-        if (progress_) progress_(r, est);
+        if (progress_) progress_(result, est);
     }
     scan_.estimated_points += det_classes * est;
     // a level contains every element of the scales below K
@@ -161,6 +174,7 @@ const Search::Remainders& Search::remainders(size_t set) {
         for (size_t det_class = 0; det_class < det_classes; ++det_class)
             problems.push_back({rotated, static_cast<int>(det_class)});
     }
+    // move into the slot to avoid copies
     slot = Remainders{std::move(copy), std::move(problems)};
     return *slot;
 }
@@ -171,50 +185,54 @@ bool Search::walk_split(size_t set, int l, const std::vector<size_t>& prefixes) 
     const PrefixSet& prefix_set = *walked_set.set;
     const std::vector<Enumerator::Problem>& problems = walked_set.problems;
     const SplitLevel at = split_level(set, l).value();
-    const int k = prefix_set.scale;
     const int r = at.remainder.K;
     const size_t det_classes = GateSet::kDeterminantClasses;
-    // every prefix: the problems as they are; else those of `prefixes`
+    // every prefix: the problems as they are; else a copy of those of `prefixes`
     const bool every = prefixes.size() * det_classes == problems.size();
-    std::vector<Enumerator::Problem> chosen;
-    if (!every)
-        for (const size_t p : prefixes)
-            chosen.insert(chosen.end(),
-                          problems.begin() + static_cast<std::ptrdiff_t>(p * det_classes),
-                          problems.begin() + static_cast<std::ptrdiff_t>((p + 1) * det_classes));
+    const std::vector<Enumerator::Problem> chosen =
+        every ? std::vector<Enumerator::Problem>{} : problems_of(problems, prefixes);
     const std::vector<Enumerator::Problem>& to_walk = every ? problems : chosen;
     const double start = steady_seconds();
     const std::vector<WalkResult> walks = split_lattice_->survivors_batch(
         to_walk, r, leaf_cap(settings_.split.point_budget, std::max(at.walks, 1.0)),
         at.remainder.sub);
-    const size_t n = static_cast<size_t>(settings_.gateset.dim());
     bool found = false;
-    int64_t visited = 0;
     for (size_t w = 0; w < walks.size(); ++w) {
-        visited += walks[w].visited;
-        const std::vector<int64_t>& rows = walks[w].coefficients;
-        const size_t p = prefixes[w / det_classes];
-        for (const CyclotomicMatrix& e :
-             split_lattice_->matrices(rows.data(), rows.size() / n, r, to_walk[w].det_class)) {
-            const CyclotomicMatrix composite = compose(prefix_set.prefixes[p], e);
-            if (chord_distance(matrix_direction(composite), direction_) > settings_.epsilon)
-                continue;
-            found = true;
-            const Cost cost = pricer_.price(composite);
-            if (!split_best_ || cost.value < split_best_->cost.value)
-                split_best_ = Enumerator::Hit{cost, composite};
-        }
+        const CyclotomicMatrix& prefix = prefix_set.prefixes[prefixes[w / det_classes]];
+        if (keep_split_hits(prefix, walks[w], r, to_walk[w].det_class)) found = true;
     }
+    log_split_walk(prefix_set.scale, at, walks, steady_seconds() - start);
+    return found;
+}
+
+bool Search::keep_split_hits(const CyclotomicMatrix& prefix, const WalkResult& walk, int r,
+                             int det_class) {
+    const size_t n = static_cast<size_t>(settings_.gateset.dim());
+    const std::vector<int64_t>& rows = walk.coefficients;
+    bool found = false;
+    for (const CyclotomicMatrix& e :
+         split_lattice_->matrices(rows.data(), rows.size() / n, r, det_class)) {
+        const CyclotomicMatrix composite = compose(prefix, e);
+        if (chord_distance(matrix_direction(composite), direction_) > settings_.epsilon) continue;
+        found = true;
+        const Cost cost = pricer_.price(composite);
+        if (!split_best_ || cost.value < split_best_->cost.value)
+            split_best_ = Enumerator::Hit{cost, composite};
+    }
+    return found;
+}
+
+void Search::log_split_walk(int prefix_scale, const SplitLevel& at,
+                            const std::vector<WalkResult>& walks, double seconds) {
     SearchLog entry;
-    entry.scale = at.remainder.K + k;
+    entry.scale = at.remainder.K + prefix_scale;
     entry.sub = at.remainder.sub;
-    entry.prefix_scale = k;
-    entry.seconds = steady_seconds() - start;
-    entry.estimated = static_cast<double>(prefixes.size() * det_classes) * at.est;
-    entry.points = visited;
+    entry.prefix_scale = prefix_scale;
+    entry.seconds = seconds;
+    entry.estimated = static_cast<double>(walks.size()) * at.est;  // one walk per problem
+    for (const WalkResult& walk : walks) entry.points += walk.visited;
     entry.best_cost = best_cost();
     log_.push_back(entry);
-    return found;
 }
 
 std::optional<int64_t> Search::best_cost() const { return cheaper_cost(scan_.best, split_best_); }
