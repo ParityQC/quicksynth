@@ -306,7 +306,7 @@ std::optional<Synthesised> QuickSynth::cheaper_than(const Unitary& U, double eps
         // nothing below the incumbent at any scale
         if (alone.incumbent_reached && !(alone.best && alone.best->cost.value < cost))
             return std::nullopt;
-        ScanThenSplit::Result found{alone.best, scan_summary(alone), {}};
+        ScanThenSplit::Result found{alone.best, scan_summary(alone), {}, std::nullopt};
         if (!alone.incumbent_reached && !alone.certified) {
             ScanThenSplit search(target, s.gateset, price_, threads,
                                  stage_ball(epsilon, stage.prefix_scale.value()), stage,

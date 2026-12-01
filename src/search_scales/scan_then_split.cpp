@@ -79,10 +79,10 @@ ScanThenSplit::Result ScanThenSplit::run(const Unitary& V, const ScaleScan::Prog
         LevelSearch search(scan_, split_.get(), price_,
                            {*level_search_rate_, split_below_, skip_setup_levels_});
         LevelSearch::Result r = search.run(V, progress);
-        return {std::move(r.best), std::move(r.summary), std::move(r.log)};
+        return {std::move(r.best), std::move(r.summary), std::move(r.log), std::nullopt};
     }
     const ScaleScan::Result s = scan_.run(V, progress);
-    Result out{s.best, scan_summary(s), s.log};
+    Result out{s.best, scan_summary(s), s.log, std::nullopt};
     SearchSummary& summary = out.summary;
     // A certified scan leaves nothing for the split, nor one stopped by its
     // incumbent: every deeper scale costs at least the incumbent.
