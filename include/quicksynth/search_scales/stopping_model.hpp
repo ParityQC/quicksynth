@@ -118,9 +118,12 @@ class StoppingModel {
     const GateSet& gateset() const { return gateset_; }
     const Price& price() const { return price_; }
     int start() const { return start_; }  // s, scale of group 0
+    // A group is the set of gates that one walk adds to the search. Group 0 holds every scale up to
+    // the start scale s. After that, group g is just scale s + g.
     int groups() const { return groups_; }
     int64_t cost_cap() const { return cost_cap_; }  // costs >= this mean "none"
-    // mu(epsilon) for the Haar measure of the epsilon-ball (epsilon surface portion of the 3-sphere).
+    // mu(epsilon) for the Haar measure of the epsilon-ball (epsilon surface portion of the 
+    // 3-sphere).
     double mu() const { return mu_; }
     int64_t c_int(int K) const { return integer_scale_bound(gateset_, price_, K); }
 
