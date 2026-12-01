@@ -28,9 +28,9 @@ cost, labelled with the ratio of the times. The percentages compare each
 method's cost with cyclosynth's at its default deadline; pygridsynth's are
 compared with QuickSynth's.
 
-At ε = 10<sup>-7</sup> on Clifford+√T, the fast setting takes 0.15
-CPU-seconds per rotation and the default 0.69. cyclosynth at its default
-deadline takes 4.34, and its circuits cost 5.7% and 8.5% more. None of
+At ε = 10<sup>-7</sup> on Clifford+√T, the fast setting takes 0.069
+CPU-seconds per rotation and the default 0.46. cyclosynth at its default
+deadline takes 4.34, and its circuits cost 5.7% and 8.4% more. None of
 cyclosynth's measured deadlines reaches the mean cost of either setting.
 
 ## Cost against precision
@@ -46,9 +46,9 @@ targets.
 * **(e):** Clifford+T priced by the T-count.
 
 Black squares are the mean certified optimum of the same targets, where an
-exhaustive search certifies all of them. The fast setting is faster than
-cyclosynth at all 31 precisions at each of the four prices. At the catalysis
-price it is also cheaper at each of them.
+exhaustive search certifies all of them. Both settings are faster than
+cyclosynth at all 31 precisions at each of the four prices, and the default
+setting is also cheaper at each of them.
 
 ## Growth of the cost ball and the lower bound
 
