@@ -171,7 +171,6 @@ void bind_synthesis(nb::module_& mod) {
     mod.attr("SPLIT_BELOW") = kSplitBelow;
     mod.attr("RATE") = kDefaultRate;
     mod.attr("FAST_RATE") = kFastRate;
-    mod.attr("FINE_FAST_RATE") = kFineFastRate;
     mod.attr("FINE_RATE") = kFineDefaultRate;
     mod.attr("PREFIX_RADIUS") = kPrefixRadius;
     mod.attr("PREFIX_COUNT") = kMaxPrefixes;
@@ -183,6 +182,8 @@ void bind_synthesis(nb::module_& mod) {
             return reference_throughput(GateSet::from_name(gateset));
         },
         nb::arg("gateset"), "The fixed stopping rule's reference throughput.");
+    mod.def("fine_fast_rate", &fine_fast_rate, nb::arg("epsilon"),
+            "LevelSearch's rate under fast at a requested epsilon.");
     bind_results(mod);
     bind_entry_points(mod);
 }

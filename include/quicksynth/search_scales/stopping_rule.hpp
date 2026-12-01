@@ -64,10 +64,30 @@ constexpr double kDefaultRate = 0.3;
 constexpr double kFastRate = 3.0;
 
 // Fast setting with finer levels on Clifford+sqrt(T): LevelSearch's rate (level
-// gain over walk_seconds). Chosen for the per-prefix split on 40 Haar targets at
-// 1e-6, 1e-7 and 1e-8: no dearer on average than the level-wide split at 6, which
-// matched kFastRate on whole scales, in 4% less CPU time at 1e-6 and 36% at 1e-7.
-constexpr double kFineFastRate = 24.0;
+// gain over walk_seconds), fine_fast_rate(epsilon). Chosen for the per-prefix split
+// against the level-wide split's fast setting on 200 Haar targets:
+// - kFineFastRate: at (1, 3), within 0.1 T of its mean cost at every epsilon below 1e-5
+//   of 31 from 1e-5 to 1e-8, in 0.40x its CPU time; at (2, 5), 0.27 T above it from
+//   6.8e-6 to 1e-7, in 0.89x.
+// - kFineFastDipRate from kFineFastDipFrom up to kFineFastDipTo, where the scan's walk
+//   budget lets it answer first at a dearer level and the level-wide split walked more
+//   past its first answer.
+// - kFineFastScanOnlyRate from kFineFastScanOnlyFrom (kSplitBelow) up, where the split
+//   does not walk past the first answer: at 13 epsilon from 1e-3 to 1e-5 and four
+//   prices, 0.15 T above its mean cost (0.22 T at (2, 5), 0.25 T at (1, 3)) in 0.61x
+//   its CPU time, a middle ground: 35 is 0.21 T above in 0.54x, 10 0.05 T in 0.82x.
+constexpr double kFineFastRate = 35.0;
+constexpr double kFineFastDipRate = 15.0;
+constexpr double kFineFastDipFrom = 4e-8;
+constexpr double kFineFastDipTo = 1e-7;
+constexpr double kFineFastScanOnlyRate = 24.0;
+constexpr double kFineFastScanOnlyFrom = 1e-5;
+
+constexpr double fine_fast_rate(double epsilon) {
+    if (epsilon >= kFineFastScanOnlyFrom) return kFineFastScanOnlyRate;
+    if (epsilon >= kFineFastDipFrom && epsilon < kFineFastDipTo) return kFineFastDipRate;
+    return kFineFastRate;
+}
 
 // Finer levels without fast: LevelSearch's rate. Chosen for the per-prefix split on
 // 40 Haar targets at 1e-6, 1e-7 and 1e-8: the mean cost of the level-wide split at

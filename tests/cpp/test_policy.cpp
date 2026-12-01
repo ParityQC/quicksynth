@@ -111,14 +111,30 @@ TEST_CASE("the policy reaches the stage settings") {
 }
 
 TEST_CASE("fast runs LevelSearch at its own rate in every stage") {
-    const auto first = [](const GateSet& g, std::optional<double> rate) {
+    const auto first = [](const GateSet& g, std::optional<double> rate, double epsilon = 1e-6) {
         QuickSynth::Settings s;
         s.gateset = g;
         s.fast = true;
         s.rate = rate;
-        return QuickSynth(s).first_stage(1e-6, false);
+        return QuickSynth(s).first_stage(epsilon, false);
     };
-    CHECK(kFineFastRate == 24.0);
+    CHECK(kFineFastRate == 35.0);
+    CHECK(kFineFastDipRate == 15.0);
+    CHECK(kFineFastScanOnlyRate == 24.0);
+    // kFineFastScanOnlyRate where the split does not walk past the first answer
+    CHECK(kFineFastScanOnlyFrom == kSplitBelow);
+    CHECK(fine_fast_rate(1e-3) == kFineFastScanOnlyRate);
+    CHECK(fine_fast_rate(1e-5) == kFineFastScanOnlyRate);
+    CHECK(fine_fast_rate(9.9e-6) == kFineFastRate);
+    CHECK(first(GateSet::sqrt_t(), std::nullopt, 1e-5).level_search_rate == kFineFastScanOnlyRate);
+    // kFineFastDipRate from 4e-8 up to 1e-7, at the requested epsilon: 1e-7 - margin is
+    // in the dip
+    CHECK(fine_fast_rate(1e-7) == kFineFastRate);
+    CHECK(fine_fast_rate(9e-8) == kFineFastDipRate);
+    CHECK(fine_fast_rate(4e-8) == kFineFastDipRate);
+    CHECK(fine_fast_rate(3.9e-8) == kFineFastRate);
+    CHECK(first(GateSet::sqrt_t(), std::nullopt, 1e-7).level_search_rate == kFineFastRate);
+    CHECK(first(GateSet::sqrt_t(), std::nullopt, 5e-8).level_search_rate == kFineFastDipRate);
     for (const GateSet& g : {GateSet::sqrt_t(), GateSet::clifford_t()}) {
         INFO(g.name());
         CHECK(first(g, std::nullopt).scan.rate == kFastRate);
