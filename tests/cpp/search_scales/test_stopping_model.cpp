@@ -187,10 +187,10 @@ TEST_CASE("a split of complete coverage is valued as complete enumeration") {
             // phi = (1, 0, 0): next group only
             CHECK(close(m->split_saving(Kc, {1.0, 0.0, 0.0}, b, L), m->saving(L, b)));
             CHECK(close(m->split_p_cheaper(Kc, {1.0, 0.0, 0.0}, b, L),
-                        -std::expm1(-m->intensity_sums(Kc - m->start())[static_cast<size_t>(b)])));
+                        -std::expm1(-m->mean_hits_below(Kc - m->start())[static_cast<size_t>(b)])));
             // phi = 1 two composites on: both groups in full
-            const std::vector<double>& one = m->intensity_sums(Kc - m->start());
-            const std::vector<double>& two = m->intensity_sums(Kc + 1 - m->start());
+            const std::vector<double>& one = m->mean_hits_below(Kc - m->start());
+            const std::vector<double>& two = m->mean_hits_below(Kc + 1 - m->start());
             long double want = 0;
             for (int64_t c = 1; c <= b; ++c)
                 want += -std::expm1(-(static_cast<long double>(one[static_cast<size_t>(c)]) +

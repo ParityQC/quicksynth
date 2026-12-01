@@ -119,7 +119,8 @@ class StoppingModel {
     const Price& price() const { return price_; }
     int start() const { return start_; }  // s, scale of group 0
     int groups() const { return groups_; }
-    int64_t cost_cap() const { return cmax_; }  // costs >= this mean "none"
+    int64_t cost_cap() const { return cost_cap_; }  // costs >= this mean "none"
+    // mu(epsilon) for the Haar measure of the epsilon-ball (epsilon surface portion of the 3-sphere).
     double mu() const { return mu_; }
     int64_t c_int(int K) const { return integer_scale_bound(gateset_, price_, K); }
 
@@ -145,8 +146,10 @@ class StoppingModel {
     double split_p_cheaper(int Kc, const std::array<double, 3>& phi, int64_t best,
                            int last_full) const;
 
-    // Lambda_g(<= c - 1) for group g, c = 0..cost_cap().
-    const std::vector<double>& intensity_sums(int g) const { return cum_[static_cast<size_t>(g)]; }
+    // Expected hits of group g cheaper than c, Lambda_g(<= c - 1), for c = 0..cost_cap() + 1.
+    const std::vector<double>& mean_hits_below(int g) const {
+        return mean_hits_below_[static_cast<size_t>(g)];
+    }
 
   private:
     int64_t clamp(int64_t best) const;
@@ -157,15 +160,17 @@ class StoppingModel {
     Price price_;
     int start_;
     int groups_;
-    int64_t cmax_;
+    int64_t cost_cap_;
     double mu_;
-    // cum_[g][c] = mu A_g(c - 1)
-    std::vector<std::vector<double>> cum_;
-    // next_saving_[g][b] = sum_{c<b} 1 - exp(-cum_[g][c + 1])
-    std::vector<std::vector<double>> next_saving_;
-    // DP tables, m = least cost in group g: none_below_[g][c] = P(m >= c) =
-    // exp(-cum_[g][c]), least_at_[g][c] = P(m = c)
-    std::vector<std::vector<double>> none_below_, least_at_;
+    // [g][c]: expected gates of group g within epsilon that cost less than c, mu A_g(c - 1)
+    std::vector<std::vector<double>> mean_hits_below_;
+    // [g][b]: expected saving of walking group g with best b, S_1 =
+    // sum_{c<b} 1 - exp(-mean_hits_below_[g][c + 1])
+    std::vector<std::vector<double>> expected_saving_;
+    // The dynamic programme's tables, m the least cost of a hit in group g:
+    // p_none_below_[g][c] = P(m >= c) = exp(-mean_hits_below_[g][c]),
+    // p_cheapest_at_[g][c] = P(m = c)
+    std::vector<std::vector<double>> p_none_below_, p_cheapest_at_;
 };
 
 // Largest model cost cap; tables hold cost_cap() + 1 doubles per scale. The cap

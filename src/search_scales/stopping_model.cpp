@@ -182,41 +182,45 @@ StoppingModel::StoppingModel(const GateSet& gateset, const Price& price, double 
     : gateset_(gateset), price_(price), start_(start) {
     const Census census(gateset, price, start + model_span(gateset));
     groups_ = census.max_scale() - start + 1;
-    cmax_ = census.cost_cap();
+    cost_cap_ = census.cost_cap();
     mu_ = ball_measure(epsilon);
-    const size_t costs = static_cast<size_t>(cmax_) + 1;
-    cum_.assign(static_cast<size_t>(groups_), std::vector<double>(costs + 1, 0.0));
+    const size_t costs = static_cast<size_t>(cost_cap_) + 1;
+    mean_hits_below_.assign(static_cast<size_t>(groups_), std::vector<double>(costs + 1, 0.0));
     for (int g = 0; g < groups_; ++g) {
-        std::vector<double>& cum = cum_[static_cast<size_t>(g)];
+        std::vector<double>& mean_hits = mean_hits_below_[static_cast<size_t>(g)];
         for (size_t c = 0; c < costs; ++c) {
             double n = 0.0;
             if (g == 0)
                 for (int K = 0; K <= start; ++K) n += census.count(K, static_cast<int64_t>(c));
             else
                 n = census.count(start + g, static_cast<int64_t>(c));
-            cum[c + 1] = cum[c] + n * mu_;
+            mean_hits[c + 1] = mean_hits[c] + n * mu_;
         }
     }
-    next_saving_.assign(cum_.size(), std::vector<double>(costs + 1, 0.0));
-    for (size_t g = 0; g < cum_.size(); ++g)
+    expected_saving_.assign(mean_hits_below_.size(), std::vector<double>(costs + 1, 0.0));
+    for (size_t g = 0; g < mean_hits_below_.size(); ++g)
         for (size_t b = 0; b < costs; ++b)
-            next_saving_[g][b + 1] = next_saving_[g][b] - std::expm1(-cum_[g][b + 1]);
-    none_below_.assign(static_cast<size_t>(groups_), std::vector<double>(costs + 1));
-    least_at_.assign(static_cast<size_t>(groups_), std::vector<double>(costs, 0.0));
+            expected_saving_[g][b + 1] =
+                expected_saving_[g][b] - std::expm1(-mean_hits_below_[g][b + 1]);
+    p_none_below_.assign(static_cast<size_t>(groups_), std::vector<double>(costs + 1));
+    p_cheapest_at_.assign(static_cast<size_t>(groups_), std::vector<double>(costs, 0.0));
     for (size_t g = 0; g < static_cast<size_t>(groups_); ++g) {
-        const std::vector<double>& cum = cum_[g];
-        for (size_t c = 0; c <= costs; ++c) none_below_[g][c] = std::exp(-cum[c]);
+        const std::vector<double>& mean_hits = mean_hits_below_[g];
+        for (size_t c = 0; c <= costs; ++c) p_none_below_[g][c] = std::exp(-mean_hits[c]);
         for (size_t c = 0; c < costs; ++c)
-            least_at_[g][c] = std::exp(-cum[c]) * -std::expm1(-(cum[c + 1] - cum[c]));
+            p_cheapest_at_[g][c] =
+                std::exp(-mean_hits[c]) * -std::expm1(-(mean_hits[c + 1] - mean_hits[c]));
     }
 }
 
-int64_t StoppingModel::clamp(int64_t best) const { return std::clamp<int64_t>(best, 0, cmax_ + 1); }
+int64_t StoppingModel::clamp(int64_t best) const {
+    return std::clamp<int64_t>(best, 0, cost_cap_ + 1);
+}
 
 double StoppingModel::saving(int K, int64_t best) const {
     const int j = std::max(K - start_ + 1, 0);
     if (j >= groups_) return 0.0;
-    return next_saving_[static_cast<size_t>(j)][static_cast<size_t>(clamp(best))];
+    return expected_saving_[static_cast<size_t>(j)][static_cast<size_t>(clamp(best))];
 }
 
 bool StoppingModel::dp_needed(int K, const std::function<double(int)>& seconds) const {
@@ -241,18 +245,18 @@ double StoppingModel::dp_value(int K, int64_t best, double rate,
     int over = first;
     while (over <= groups_ - 2 && std::isfinite(seconds(start_ + over + 1))) ++over;
     if (over == first) return -kInf;
-    const size_t costs = static_cast<size_t>(cmax_) + 1;
+    const size_t costs = static_cast<size_t>(cost_cap_) + 1;
     const size_t b = static_cast<size_t>(clamp(best));
     std::vector<double> after(costs + 1, 0.0), q(costs + 1);
     for (int i = over - 1;; --i) {
-        const std::vector<double>& none_below = none_below_[static_cast<size_t>(i + 1)];
-        const std::vector<double>& least_at = least_at_[static_cast<size_t>(i + 1)];
+        const std::vector<double>& p_none_below = p_none_below_[static_cast<size_t>(i + 1)];
+        const std::vector<double>& p_cheapest_at = p_cheapest_at_[static_cast<size_t>(i + 1)];
         const double sec = seconds(start_ + i + 1);
         double a1 = 0.0, a2 = 0.0, a3 = 0.0;
         for (size_t v = 0; v <= costs; ++v) {
-            q[v] = -rate * sec + static_cast<double>(v) * a1 - a2 + a3 + none_below[v] * after[v];
+            q[v] = -rate * sec + static_cast<double>(v) * a1 - a2 + a3 + p_none_below[v] * after[v];
             if (v == costs) break;
-            const double pm = least_at[v];
+            const double pm = p_cheapest_at[v];
             a1 += pm;
             a2 += pm * static_cast<double>(v);
             a3 += pm * after[v];
@@ -268,7 +272,7 @@ double StoppingModel::split_intensity(int Kc, const std::array<double, 3>& phi, 
     for (int j = 0; j < 3; ++j) {
         const int g = Kc - j - start_;
         if (Kc - j > last_full && g >= 0 && g < groups_)
-            lambda += phi[static_cast<size_t>(j)] * cum_[static_cast<size_t>(g)][c];
+            lambda += phi[static_cast<size_t>(j)] * mean_hits_below_[static_cast<size_t>(g)][c];
     }
     return lambda;
 }
