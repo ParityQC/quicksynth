@@ -139,43 +139,12 @@ TEST_CASE("the model equals the reference on a grid") {
             const int K = g["K"];
             const int64_t b = g["b"];
             CHECK(close(m->saving(K, b), number(g["saving"])));
-            // no per-scale overhead
-            CHECK_FALSE(m->dp_needed(K, sec));
-            const double one_step = number(g["one_step"]), want = number(g["dp"]);
-            CHECK(m->walk(K, b, rate, sec) == (one_step > 0));
-            const double dp = m->dp_value(K, b, rate, sec);
-            if (std::isinf(want)) {
-                CHECK(dp == want);
-            } else {
-                CHECK(close(dp, want, 1e-9, 1e-12));
-                CHECK((dp > 0) == (one_step > 0));  // DP stops where the test does
-            }
+            CHECK(m->walk(K, b, rate, sec) == (number(g["one_step"]) > 0));
         }
         for (const json& sp : s["split"])
             CHECK(close(m->split_saving(sp["Kc"], phi_of(sp["phi"]), sp["b"], sp["L"]),
                         number(sp["saving"])));
     }
-}
-
-TEST_CASE("the dynamic programme replaces the one-step test under a large overhead") {
-    const auto m = model_of(1, 1, 3, 1e-4);
-    const Enumerator enumerator(1e-4, GateSet::sqrt_t(), {1, 3}, 1, {});
-    std::vector<std::optional<double>> overhead;  // o = 0.2 s per scale
-    for (int i = 0; i < 12; ++i) {
-        const double base = 2 * enumerator.estimate_points(m->start() + i) / 7.9e6;
-        overhead.push_back(base > 0.5 ? std::nullopt : std::optional(0.2 + base));
-    }
-    const auto sec = timer(*m, overhead);
-    int checked = 0;
-    for (int K = m->start(); K < m->start() + 3; ++K) {
-        if (!overhead[static_cast<size_t>(K + 2 - m->start())]) continue;
-        CHECK(m->dp_needed(K, sec));
-        for (int64_t b = 15; b < 40; ++b) {
-            CHECK(m->walk(K, b, 0.3, sec) == (m->dp_value(K, b, 0.3, sec) > 0));
-            ++checked;
-        }
-    }
-    CHECK(checked > 0);
 }
 
 TEST_CASE("a split of complete coverage is valued as complete enumeration") {

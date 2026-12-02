@@ -21,9 +21,8 @@
 // with cost <= c.
 //   S_1(K, b) = sum_{c<b} 1 - exp(-mu A_{K+1}(c))   expected saving of group K+1
 //   P(K, b)   = 1 - exp(-mu A_{K+1}(b - 1))         chance of a cheaper gate
-// The scan walks group K+1 iff S_1(K, b) > rate sec(K+1). Where per-scale work
-// grows too slowly against the overhead, a dynamic programme over the groups
-// replaces this one-step test. c_int(K) is the proved stop.
+// The scan walks group K+1 iff S_1(K, b) > rate sec(K+1). c_int(K) is the
+// proved stop.
 //
 // The split values composite scale K' with prefix scale k as
 // S_split(K', k, b) - rate sec_split(K', k). The saving counts gates of scale
@@ -130,15 +129,9 @@ class StoppingModel {
     // S_1(K, best); 0 past the last group.
     double saving(int K, int64_t best) const;
 
-    // Whether to walk group K+1 from (K, best). `seconds(g)` is scale g's time,
-    // infinite over the point budget. Uses the dynamic programme when
-    // dp_needed (next two scales' times too close for the one-step test).
+    // Whether to walk group K+1 from (K, best): S_1(K, best) > rate seconds(K + 1).
+    // `seconds(g)` is scale g's time, infinite over the point budget.
     bool walk(int K, int64_t best, double rate, const std::function<double(int)>& seconds) const;
-    bool dp_needed(int K, const std::function<double(int)>& seconds) const;
-    // Q(K, best): value of walking group K+1 then stopping optimally, minus
-    // value of stopping now. Walk iff > 0.
-    double dp_value(int K, int64_t best, double rate,
-                    const std::function<double(int)>& seconds) const;
 
     // Expected saving of composite scale Kc with coverage `phi`, over scales
     // past `last_full`.
@@ -170,10 +163,6 @@ class StoppingModel {
     // [g][b]: expected saving of walking group g with best b, S_1 =
     // sum_{c<b} 1 - exp(-mean_hits_below_[g][c + 1])
     std::vector<std::vector<double>> expected_saving_;
-    // The dynamic programme's tables, m the least cost of a hit in group g:
-    // p_none_below_[g][c] = P(m >= c) = exp(-mean_hits_below_[g][c]),
-    // p_cheapest_at_[g][c] = P(m = c)
-    std::vector<std::vector<double>> p_none_below_, p_cheapest_at_;
 };
 
 // Largest model cost cap; tables hold cost_cap() + 1 doubles per scale. The cap

@@ -15,7 +15,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 #include <map>
 #include <mutex>
 #include <numeric>
@@ -27,8 +26,6 @@ namespace quicksynth {
 
 namespace {
 
-constexpr double kInf = std::numeric_limits<double>::infinity();
-
 // Census cost cap to scale max_scale: gates of scale <= max_scale have exponent
 // <= 4 max_scale (2 max_scale on Clifford+T), which bounds 2 n_T + 3 n_Q.
 int64_t census_cost_cap(const GateSet& gateset, const Price& price, int max_scale) {
@@ -36,10 +33,6 @@ int64_t census_cost_cap(const GateSet& gateset, const Price& price, int max_scal
     if (gateset.step != 1) return t * (2 * max_scale + 4);
     return std::max<int64_t>(t * (2 * max_scale + 4), (price.q * (4 * max_scale + 8) + 2) / 3) + 2;
 }
-
-// The one-step test is optimal while sec(K+2) >= this x sec(K+1): the largest
-// census growth A_{K+1}(<= c) / A_K(<= c), against 256x (16x) the work.
-double one_step_ratio(const GateSet& gateset) { return gateset.step == 1 ? 16.2 : 4.0; }
 
 // Number of orders of n_t T's and n - n_t Q's in n syllables that start with type `first` and
 // end with type `last` (0: T, 1: Q). The ends are fixed because the exponent depends on them
@@ -207,19 +200,6 @@ StoppingModel::StoppingModel(const GateSet& gateset, const Price& price, double 
             expected_saving_[g][b + 1] =
             // note: -expm1(-x) = -(e^-x -1) = 1-e^-x
             expected_saving_[g][b] - std::expm1(-mean_hits_below_[g][b + 1]);
-    p_none_below_.assign(static_cast<size_t>(groups_), std::vector<double>(costs + 1));
-    p_cheapest_at_.assign(static_cast<size_t>(groups_), std::vector<double>(costs, 0.0));
-    for (size_t g = 0; g < static_cast<size_t>(groups_); ++g) {
-        const std::vector<double>& mean_hits = mean_hits_below_[g];
-        for (size_t c = 0; c <= costs; ++c) p_none_below_[g][c] = std::exp(-mean_hits[c]);
-        for (size_t c = 0; c < costs; ++c)
-            // P(m = c) = P(no hit cheaper than c) · P(at least one hit at cost c)
-            //             = e^(-Λ_c)               · (1 - e^(-(Λ_{c+1} - Λ_c)))  
-            // equivalent to P(none below c) - P(none below c + 1) but the above is numerically 
-            // more stable for tiny Λ_c
-            p_cheapest_at_[g][c] =
-                std::exp(-mean_hits[c]) * -std::expm1(-(mean_hits[c + 1] - mean_hits[c]));
-    }
 }
 
 int64_t StoppingModel::clamp(int64_t best) const {
@@ -232,47 +212,9 @@ double StoppingModel::saving(int K, int64_t best) const {
     return expected_saving_[static_cast<size_t>(j)][static_cast<size_t>(clamp(best))];
 }
 
-bool StoppingModel::dp_needed(int K, const std::function<double(int)>& seconds) const {
-    if (K + 2 - start_ >= groups_) return false;
-    return seconds(K + 2) < one_step_ratio(gateset_) * seconds(K + 1);
-}
-
 bool StoppingModel::walk(int K, int64_t best, double rate,
                          const std::function<double(int)>& seconds) const {
-    if (dp_needed(K, seconds)) return dp_value(K, best, rate, seconds) > 0.0;
     return saving(K, best) > rate * seconds(K + 1);
-}
-
-double StoppingModel::dp_value(int K, int64_t best, double rate,
-                               const std::function<double(int)>& seconds) const {
-    // Backward induction, V(i, b) = max(0, Q(i, b)), V = 0 past the last group:
-    //   Q(i, b) = -rate sec(i+1) + sum_{c<b} P(m = c) (b - c + V(i+1, c))
-    //             + P(m >= b) V(i+1, b)
-    // m: least cost in group i+1. Q = -inf where the next scale is over budget.
-    const int first = std::max(K - start_, -1);
-    // Start below the first group over budget, where V = 0.
-    int over = first;
-    while (over <= groups_ - 2 && std::isfinite(seconds(start_ + over + 1))) ++over;
-    if (over == first) return -kInf;
-    const size_t costs = static_cast<size_t>(cost_cap_) + 1;
-    const size_t b = static_cast<size_t>(clamp(best));
-    std::vector<double> after(costs + 1, 0.0), q(costs + 1);
-    for (int i = over - 1;; --i) {
-        const std::vector<double>& p_none_below = p_none_below_[static_cast<size_t>(i + 1)];
-        const std::vector<double>& p_cheapest_at = p_cheapest_at_[static_cast<size_t>(i + 1)];
-        const double sec = seconds(start_ + i + 1);
-        double a1 = 0.0, a2 = 0.0, a3 = 0.0;
-        for (size_t v = 0; v <= costs; ++v) {
-            q[v] = -rate * sec + static_cast<double>(v) * a1 - a2 + a3 + p_none_below[v] * after[v];
-            if (v == costs) break;
-            const double pm = p_cheapest_at[v];
-            a1 += pm;
-            a2 += pm * static_cast<double>(v);
-            a3 += pm * after[v];
-        }
-        if (i == first) return q[b];
-        for (size_t v = 0; v <= costs; ++v) after[v] = std::max(0.0, q[v]);
-    }
 }
 
 double StoppingModel::split_intensity(int Kc, const std::array<double, 3>& phi, size_t c,
