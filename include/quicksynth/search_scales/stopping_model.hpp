@@ -32,7 +32,6 @@
 //
 #pragma once
 
-#include "quicksynth/search_scales/scale_bound.hpp"
 #include "quicksynth/price_candidates/price.hpp"
 #include "quicksynth/data_structures/gate_set.hpp"
 #include "quicksynth/data_structures/su2.hpp"
@@ -114,8 +113,6 @@ class StoppingModel {
   public:
     StoppingModel(const GateSet& gateset, const Price& price, double epsilon, int start);
 
-    const GateSet& gateset() const { return gateset_; }
-    const Price& price() const { return price_; }
     int start() const { return start_; }  // s, scale of group 0
     // A group is the set of gates that one walk adds to the search. Group 0 holds every scale up to
     // the start scale s. After that, group g is just scale s + g.
@@ -124,7 +121,6 @@ class StoppingModel {
     // mu(epsilon) for the Haar measure of the epsilon-ball (epsilon surface portion of the 
     // 3-sphere).
     double mu() const { return mu_; }
-    int64_t c_int(int K) const { return integer_scale_bound(gateset_, price_, K); }
 
     // S_1(K, best); 0 past the last group.
     double saving(int K, int64_t best) const;
@@ -152,8 +148,6 @@ class StoppingModel {
     // Expected hits cheaper than c at composite scale Kc:
     // sum_j phi[j] Lambda_{Kc-j}(<= c - 1) over groups past last_full.
     double split_intensity(int Kc, const std::array<double, 3>& phi, size_t c, int last_full) const;
-    GateSet gateset_;
-    Price price_;
     int start_;
     int groups_;
     int64_t cost_cap_;

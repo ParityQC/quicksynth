@@ -9,6 +9,7 @@
 
 #include "quicksynth/search_scales/model_rule.hpp"
 
+#include "quicksynth/search_scales/scale_bound.hpp"
 #include "quicksynth/search_scales/time_model.hpp"
 
 #include <algorithm>
@@ -58,7 +59,7 @@ std::vector<Candidate> candidates(const Search& search) {
         if (p.scale < 2 || p.prefixes.empty() || !scales_seen.insert(p.scale).second) continue;
         const double walks = static_cast<double>(p.prefixes.size() * GateSet::kDeterminantClasses);
         out.push_back({set, p.scale, walks,
-                       split_coverage(search.settings().gateset, search.model()->price(), p.scale,
+                       split_coverage(search.settings().gateset, search.settings().price, p.scale,
                                       static_cast<int64_t>(p.prefixes.size()))});
     }
     std::sort(out.begin(), out.end(),
@@ -141,14 +142,15 @@ void scan_model(Search& search) {
 void split_model(Search& search, bool walk_first) {
     const std::vector<Candidate> sets = candidates(search);
     if (sets.empty()) return;
-    const StoppingModel& model = *search.model();
+    const SearchSettings& s = search.settings();
     const int L = last_full_scale(search);
+    // proved: nothing past the scan's scales is cheaper than c_int
+    const int64_t c_int = integer_scale_bound(s.gateset, s.price, L + 1);
     // the first composite scale past the scan's with a remainder, that of the shallowest set
     const int from = std::max(L + 1, sets.front().scale);
     for (int Kc = from; Kc <= L + 1 + kSplitScaleGuard; ++Kc) {
         const std::optional<int64_t> best = search.best_cost();
-        // proved: nothing past the scan's scales is cheaper
-        if (best && model.c_int(L + 1) >= *best) break;
+        if (best && c_int >= *best) break;
         const std::optional<Pick> pick = most_valuable(search, Kc, sets, best);
         if (!pick) break;  // every set over the point budget
         // with an answer in hand, only a scale worth its time, or the first under walk_first

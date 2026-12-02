@@ -172,7 +172,7 @@ std::array<double, 3> split_coverage(const GateSet& gateset, const Price& price,
 }
 
 StoppingModel::StoppingModel(const GateSet& gateset, const Price& price, double epsilon, int start)
-    : gateset_(gateset), price_(price), start_(start) {
+    : start_(start) {
     const Census census(gateset, price, start + model_span(gateset));
     groups_ = census.max_scale() - start + 1;
     cost_cap_ = census.cost_cap();
