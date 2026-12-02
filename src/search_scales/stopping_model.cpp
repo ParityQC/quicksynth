@@ -325,6 +325,10 @@ std::shared_ptr<const StoppingModel> stopping_model(const GateSet& gateset, cons
 }
 
 bool stopping_fallback(const Unitary& V) {
+    // Check if V is on a mirror plane of the Clifford+T group, where the stopping model is
+    // inaccurate. In this case there are symmetries that make the number of independent words 
+    // smaller than the model predicts.
+
     // V = cos(theta/2) - i s n.sigma up to phase: Im a = -s n_z, Re b = s n_y,
     // Im b = -s n_x. Mirror planes: n_i = 0, |n_i| = |n_j|; s = 0 lies on all.
     constexpr double kTolerance = 1e-12;
