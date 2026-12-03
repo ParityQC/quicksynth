@@ -74,19 +74,19 @@ CensusGain::CensusGain(const GateSet& gateset, const Price& price, double epsilo
     if (!split) return;
     const int kmax = start + model_span(gateset);
     for (size_t type = 0; type < 2; ++type)
-        remainders_[type] = level_counts(gateset, price, kmax, static_cast<int>(type));
+        remainder_counts_[type] = level_counts(gateset, price, kmax, static_cast<int>(type));
     const bool sqrt_t = gateset.step == 1;
     offset_ = (sqrt_t ? 4 : 2) * split->scale;
     std::map<std::tuple<int64_t, int, bool, bool>, int> shapes;
     for (const auto& prefix : split->prefixes) {
-        const PrefixForm& f = prefix.form;
+        const PrefixForm& form = prefix.form;
         const auto weight = [&](int type) { return syllable_exponent(sqrt_t, type); };
         const int shift =
-            f.n_t * weight(0) + f.n_q * weight(1) - (f.bare_first ? weight(*f.bare_first) : 0);
-        const std::array<bool, 2> first{!f.extended[0], !f.extended[1]};
-        const auto key = std::make_tuple(f.cost, shift, first[0], first[1]);
+            form.n_t * weight(0) + form.n_q * weight(1) - (form.bare_first ? weight(*form.bare_first) : 0);
+        const std::array<bool, 2> first{!form.extended[0], !form.extended[1]};
+        const auto key = std::make_tuple(form.cost, shift, first[0], first[1]);
         const int shape = shapes.emplace(key, static_cast<int>(shapes.size())).first->second;
-        prefixes_.push_back({f.cost, shift, first, shape});
+        prefixes_.push_back({form.cost, shift, first, shape});
     }
 }
 
@@ -94,18 +94,19 @@ double CensusGain::intensity(int lo, int hi, size_t c) const {
     return mu_ * count_range(*counts_, lo, hi, c);
 }
 
+// This is the expected number of hits among the composites P·R that p finds first, with R of levels
+// (lo, hi] and cost(P·R) ≤ c.
 double CensusGain::reached(const Prefix& p, int lo, int hi, size_t c) const {
     if (static_cast<int64_t>(c) < p.cost) return 0.0;
     const size_t rest = c - static_cast<size_t>(p.cost);
     double n = 0.0;
     for (size_t type = 0; type < 2; ++type)
-        if (p.first[type]) n += count_range(*remainders_[type], lo, hi, rest);
+        if (p.first[type]) n += count_range(*remainder_counts_[type], lo, hi, rest);
     return mu_ * n;
 }
 
 template <class Intensity>
 double CensusGain::saving(int64_t best, const Intensity& at) const {
-    // rows are complete: past the cost cap every gate of the range is counted
     const size_t last = counts_->front().size() - 1;
     double total = 0.0;
     for (int64_t c = 0; c < best; ++c)

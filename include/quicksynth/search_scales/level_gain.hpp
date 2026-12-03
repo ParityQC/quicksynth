@@ -98,7 +98,8 @@ class CensusGain final : public LevelGain {
     template <class Intensity>
     double saving(int64_t best, const Intensity& at) const;
     std::shared_ptr<const Counts> counts_;
-    std::array<std::shared_ptr<const Counts>, 2> remainders_;  // first syllable T, Q
+    // the remainders' census, by first syllable T, Q
+    std::array<std::shared_ptr<const Counts>, 2> remainder_counts_;
     std::vector<Prefix> prefixes_;
     int offset_ = 0;  // L k: composite level - remainder level
     double mu_;
