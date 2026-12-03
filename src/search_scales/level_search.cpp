@@ -25,21 +25,30 @@ namespace quicksynth {
 
 namespace {
 
-// Predicted LLL set-up seconds per walk for one search's directions. The
-// enumerator reduces sub 0 afresh, derives each finer sub from the next coarser
-// and keeps every sub on the way, so subs 0..finest are built.
-class Setups {
-  public:
-    double seconds(int sub) const {
-        if (sub <= finest_) return 0.0;
-        const double fresh = finest_ < 0 ? kFreshSetupSeconds : 0.0;
-        return fresh + kDerivedSetupSeconds * (sub - std::max(finest_, 0));
-    }
-    void built(int sub) { finest_ = std::max(finest_, sub); }
-    int finest() const { return finest_; }
+// How far one walker has got, the scan or one prefix of the split: its last level and the
+// finest sub its LLL set-ups reach. The enumerator reduces sub 0 afresh, derives each finer
+// sub from the next coarser and keeps every sub on the way, so subs 0..finest_sub are built.
+struct Progress {
+    int level = 0;
+    int finest_sub = -1;
 
-  private:
-    int finest_ = -1;
+    // Predicted LLL set-up seconds per walk at `sub`.
+    double setup_seconds(int sub) const {
+        if (sub <= finest_sub) return 0.0;
+        const double fresh = finest_sub < 0 ? kFreshSetupSeconds : 0.0;
+        return fresh + kDerivedSetupSeconds * (sub - std::max(finest_sub, 0));
+    }
+    void walked(int at, int sub) {
+        level = at;
+        finest_sub = std::max(finest_sub, sub);
+    }
+};
+
+// The split's prefix set and each of its prefixes' progress. Before the first answer the
+// prefixes walk together, so their progress is the same.
+struct Split {
+    size_t set;
+    std::vector<Progress> prefixes;
 };
 
 // The candidates of a round after the first answer. A candidate's value is its expected saving
@@ -61,8 +70,8 @@ struct Batch {
     double value = 0.0;
 };
 
-// The level search's state on top of the search's walks: where each search stands, the
-// set-ups built, and after the first answer the gain that prices the rounds.
+// The level search's state on top of the search's walks: how far the scan and each of the
+// split's prefixes have got, and after the first answer the gain that prices the rounds.
 class LevelSearchRun {
   public:
     explicit LevelSearchRun(Search& search) : search_(search) {}
@@ -82,13 +91,19 @@ class LevelSearchRun {
     double estimate_walk_points(int l) const;
     double estimate_walk_points(const SplitLevel& at) const;
 
+    // Starts the split on `set`, every prefix where the scan stands.
+    void start_split(size_t set);
+    // Walks split level `level` on `prefixes` (ascending) and records their progress.
+    void walk_prefixes(int level, const std::vector<size_t>& prefixes);
+
     // Before the first answer: the current set's levels past the scan's, up to the split
     // budget, until one answers.
     void split_set_until_answer();
     bool skips_level(int y, const SplitLevel& at) const;
 
     // After it: the round's set-up, its candidates and their walks.
-    void choose_set_after_answer();
+    void choose_split_after_answer();
+    std::vector<int> prefix_depths() const;
     bool walk_round();
     std::optional<ScanCandidate> most_valuable_scan_level(int64_t best) const;
     std::optional<PrefixCandidate> most_valuable_prefix_walk(size_t p, int64_t best) const;
@@ -98,22 +113,29 @@ class LevelSearchRun {
     void walk_batch(const std::vector<PrefixCandidate>& walks);
 
     Search& search_;
-    std::optional<size_t> set_;  // the split's prefix set
-    Setups scan_setups_, split_setups_;
-    int cov_ = 0;        // the scan's last level
-    int split_cov_ = 0;  // the split's; none while <= cov_
+    Progress scan_;               // its level is cov
+    std::optional<Split> split_;  // none before a set is tried, or without the split after
     std::optional<int> first_answer_level_;
 
     // after the first answer
     std::unique_ptr<LevelGain> gain_;
     LevelRates rates_{};
-    std::vector<int> depths_;            // each prefix's last composite level
-    std::vector<Setups> prefix_setups_;  // each prefix's set-ups
 };
 
 void LevelSearchRun::walk_scan(int l) {
     search_.walk_scan(l);
-    scan_setups_.built(level_at(l, search_.settings().levels).sub);
+    scan_.walked(l, level_at(l, search_.settings().levels).sub);
+}
+
+void LevelSearchRun::start_split(size_t set) {
+    const size_t prefixes = search_.prefix_set(set).prefixes.size();
+    split_ = Split{set, std::vector<Progress>(prefixes, Progress{scan_.level})};
+}
+
+void LevelSearchRun::walk_prefixes(int level, const std::vector<size_t>& prefixes) {
+    search_.walk_split(split_->set, level, prefixes);
+    const int sub = search_.split_level(split_->set, level)->remainder.sub;
+    for (const size_t p : prefixes) split_->prefixes[p].walked(level, sub);
 }
 
 // The budgets and prices count the points a walk encloses (estimate_walk_points()); the
@@ -130,38 +152,34 @@ void LevelSearchRun::scan_until_answer() {
     const SearchSettings& s = search_.settings();
     const SearchRegion& region = search_.lattice().region();
     const int first = region.first_level(s.levels);
+    scan_ = Progress{first - 1};
     for (int l = first;; ++l) {
         if (estimate_walk_points(l) > s.scan.point_budget) break;
         walk_scan(l);
         if (search_.scan().best) break;
     }
-    cov_ = search_.scan().last_level.value_or(first - 1);
-    split_cov_ = cov_;
     first_answer_level_ = search_.scan().first_hit_level;
 }
 
 void LevelSearchRun::split_until_answer() {
     if (search_.scan().best) return;
     for (size_t set = 0; !search_.split_best() && set < search_.prefix_sets(); ++set) {
-        set_ = set;
-        split_setups_ = Setups{};
-        split_cov_ = cov_;
+        start_split(set);
         split_set_until_answer();
     }
 }
 
 void LevelSearchRun::split_set_until_answer() {
     const SearchSettings& settings = search_.settings();
-    const size_t num_prefixes = search_.prefix_set(*set_).prefixes.size();
+    const size_t num_prefixes = split_->prefixes.size();
     if (num_prefixes == 0) return;
-    for (int y = cov_ + 1; y <= cov_ + settings.levels * kSplitScaleGuard; ++y) {
-        const std::optional<SplitLevel> at = search_.split_level(*set_, y);
+    const int cov = scan_.level;
+    for (int y = cov + 1; y <= cov + settings.levels * kSplitScaleGuard; ++y) {
+        const std::optional<SplitLevel> at = search_.split_level(split_->set, y);
         if (!at) continue;
         if (at->walks * estimate_walk_points(*at) > settings.split.point_budget) break;
         if (settings.level_search.skip_setup_levels && skips_level(y, *at)) continue;
-        search_.walk_split(*set_, y, first_prefixes(num_prefixes));
-        split_setups_.built(at->remainder.sub);
-        split_cov_ = y;
+        walk_prefixes(y, first_prefixes(num_prefixes));
         if (search_.split_best()) {
             first_answer_level_ = y;
             return;
@@ -171,41 +189,52 @@ void LevelSearchRun::split_set_until_answer() {
 
 // Whether the split leaves out level y before the first answer: its set-ups
 // take longer than its walks and the next level, which holds its elements,
-// stays a factor kSkipHeadroom under the split budget.
+// stays a factor kSkipHeadroom under the split budget. The prefixes walk together, so the
+// first's set-ups are every prefix's.
 bool LevelSearchRun::skips_level(int y, const SplitLevel& at) const {
-    if (!(split_setups_.seconds(at.remainder.sub) > walk_seconds(estimate_walk_points(at))))
+    const Progress& prefixes = split_->prefixes.front();
+    if (!(prefixes.setup_seconds(at.remainder.sub) > walk_seconds(estimate_walk_points(at))))
         return false;
-    const std::optional<SplitLevel> next = search_.split_level(*set_, y + 1);
+    const std::optional<SplitLevel> next = search_.split_level(split_->set, y + 1);
     return next && !(next->walks * estimate_walk_points(*next) * kSkipHeadroom >
                      search_.settings().split.point_budget);
 }
 
 void LevelSearchRun::walk_while_worth_it() {
     const SearchSettings& s = search_.settings();
-    choose_set_after_answer();
-    const PrefixSet* prefix_set = set_ ? &search_.prefix_set(*set_) : nullptr;
+    choose_split_after_answer();
+    const PrefixSet* prefix_set = split_ ? &search_.prefix_set(split_->set) : nullptr;
     gain_ = level_gain(s.gateset, s.price, s.epsilon, search_.target(),
                        search_.lattice().first_scale(), *first_answer_level_, prefix_set);
     rates_ = gain_->rates(s.level_search.rate);
-    const size_t prefixes = prefix_set ? prefix_set->prefixes.size() : 0;
-    depths_.assign(prefixes, split_cov_);
-    prefix_setups_.assign(prefixes, split_setups_);
     while (walk_round()) {
     }
 }
 
-// The split's prefix set after the first answer: the set that answered, else the first with
+// The split after the first answer: on the set that answered, else on the first with
 // prefixes; none without the split, which after a scan answer runs only below split.below.
-void LevelSearchRun::choose_set_after_answer() {
+void LevelSearchRun::choose_split_after_answer() {
     const SearchSettings& s = search_.settings();
     const bool split_after =
         search_.prefix_sets() > 0 && (!search_.scan().best || s.epsilon < s.split.below);
     if (!split_after) {
-        set_.reset();
+        split_.reset();
         return;
     }
-    for (size_t set = 0; !set_ && set < search_.prefix_sets(); ++set)
-        if (!search_.prefix_set(set).prefixes.empty()) set_ = set;
+    if (split_) return;
+    for (size_t set = 0; set < search_.prefix_sets(); ++set)
+        if (!search_.prefix_set(set).prefixes.empty()) {
+            start_split(set);
+            return;
+        }
+}
+
+// Each prefix's last composite level, as the gain takes them; none without the split.
+std::vector<int> LevelSearchRun::prefix_depths() const {
+    std::vector<int> depths;
+    if (split_)
+        for (const Progress& p : split_->prefixes) depths.push_back(p.level);
+    return depths;
 }
 
 // Walks the more valuable of the scan's candidate and the split's; false where neither is
@@ -217,7 +246,6 @@ bool LevelSearchRun::walk_round() {
     // ties go to the scan
     if (scan && scan->value >= batch.value) {
         walk_scan(scan->level);
-        cov_ = scan->level;
         return true;
     }
     if (batch.walks.empty()) return false;
@@ -229,15 +257,17 @@ bool LevelSearchRun::walk_round() {
 // scale whose bound reaches `best`.
 std::optional<ScanCandidate> LevelSearchRun::most_valuable_scan_level(int64_t best) const {
     const SearchSettings& s = search_.settings();
+    const int cov = scan_.level;
+    const std::vector<int> depths = prefix_depths();
     std::optional<ScanCandidate> pick;
-    for (int a = cov_ + 1;; ++a) {
+    for (int a = cov + 1;; ++a) {
         const auto [K, sub] = level_at(a, s.levels);
         if (search_.scan_bound(K) >= static_cast<double>(best)) break;
         const double walk_est = estimate_walk_points(a);
         if (walk_est > s.scan.point_budget) break;
         const double seconds =
-            GateSet::kDeterminantClasses * (walk_seconds(walk_est) + scan_setups_.seconds(sub));
-        const double value = gain_->scan(cov_, a, depths_, best) - rates_.scan * seconds;
+            GateSet::kDeterminantClasses * (walk_seconds(walk_est) + scan_.setup_seconds(sub));
+        const double value = gain_->scan(cov, a, depths, best) - rates_.scan * seconds;
         if (value > (pick ? pick->value : 0.0)) pick = ScanCandidate{a, value};
     }
     return pick;
@@ -247,10 +277,12 @@ std::optional<ScanCandidate> LevelSearchRun::most_valuable_scan_level(int64_t be
 std::optional<PrefixCandidate> LevelSearchRun::most_valuable_prefix_walk(size_t p,
                                                                          int64_t best) const {
     const SearchSettings& s = search_.settings();
+    const int cov = scan_.level;
+    const Progress& prefix = split_->prefixes[p];
     std::optional<PrefixCandidate> pick;
-    const int lo = std::max(cov_, depths_[p]);
+    const int lo = std::max(cov, prefix.level);
     for (int y = lo + 1; y <= lo + s.levels * kSplitScaleGuard; ++y) {
-        const std::optional<SplitLevel> at = search_.split_level(*set_, y);
+        const std::optional<SplitLevel> at = search_.split_level(split_->set, y);
         if (!at) continue;
         const double walk_est = estimate_walk_points(*at);
         if (at->walks * walk_est > s.split.point_budget) break;
@@ -258,24 +290,23 @@ std::optional<PrefixCandidate> LevelSearchRun::most_valuable_prefix_walk(size_t 
         const std::optional<double> bound =
             split_scale_bound(s.gateset, s.price, level_at(y, s.levels).K);
         if (bound && *bound >= static_cast<double>(best)) break;
-        const double seconds =
-            GateSet::kDeterminantClasses *
-            (walk_seconds(walk_est) + prefix_setups_[p].seconds(at->remainder.sub));
+        const double seconds = GateSet::kDeterminantClasses *
+                               (walk_seconds(walk_est) + prefix.setup_seconds(at->remainder.sub));
         const double value =
-            gain_->split(cov_, {{p, depths_[p], y}}, best) - rates_.split * seconds;
+            gain_->split(cov, {{p, prefix.level, y}}, best) - rates_.split * seconds;
         if (value > (pick ? pick->value : 0.0)) pick = PrefixCandidate{p, y, seconds, value};
     }
     return pick;
 }
 
-// Each prefix's most valuable walk, in prefix order, priced once per class and state: prefixes
-// of one class with equal depths and set-ups gain alike.
+// Each prefix's most valuable walk, in prefix order, priced once per class and progress:
+// prefixes of one class with equal progress gain alike.
 std::vector<PrefixCandidate> LevelSearchRun::prefix_walks(int64_t best) const {
     std::map<std::tuple<int, int, int>, std::optional<PrefixCandidate>> priced;
     std::vector<PrefixCandidate> walks;
-    for (size_t p = 0; p < depths_.size(); ++p) {
-        const auto key =
-            std::make_tuple(gain_->prefix_class(p), depths_[p], prefix_setups_[p].finest());
+    for (size_t p = 0; p < split_->prefixes.size(); ++p) {
+        const Progress& prefix = split_->prefixes[p];
+        const auto key = std::make_tuple(gain_->prefix_class(p), prefix.level, prefix.finest_sub);
         auto it = priced.find(key);
         if (it == priced.end()) it = priced.emplace(key, most_valuable_prefix_walk(p, best)).first;
         if (it->second)
@@ -287,11 +318,12 @@ std::vector<PrefixCandidate> LevelSearchRun::prefix_walks(int64_t best) const {
 // The batch of the most valuable prefix walks, or the first alone where together they are not
 // worth their time.
 Batch LevelSearchRun::most_valuable_batch(int64_t best) const {
+    if (!split_) return {};
     std::vector<PrefixCandidate> walks = prefix_walks(best);
     std::stable_sort(
         walks.begin(), walks.end(),
         [](const PrefixCandidate& a, const PrefixCandidate& b) { return a.value > b.value; });
-    walks.resize(std::min(walks.size(), gain_->batch(depths_.size())));
+    walks.resize(std::min(walks.size(), gain_->batch(split_->prefixes.size())));
     if (walks.empty()) return {};
     const double together = batch_value(walks, best);
     if (together > 0.0) return {std::move(walks), together};
@@ -305,10 +337,10 @@ double LevelSearchRun::batch_value(const std::vector<PrefixCandidate>& walks, in
     std::vector<PrefixWalk> priced;
     double seconds = 0.0;
     for (const PrefixCandidate& w : walks) {
-        priced.push_back({w.prefix, depths_[w.prefix], w.level});
+        priced.push_back({w.prefix, split_->prefixes[w.prefix].level, w.level});
         seconds += w.seconds;
     }
-    return gain_->split(cov_, priced, best) - rates_.split * seconds;
+    return gain_->split(scan_.level, priced, best) - rates_.split * seconds;
 }
 
 // Walks the batch level by level, each level's prefixes in ascending order.
@@ -317,12 +349,7 @@ void LevelSearchRun::walk_batch(const std::vector<PrefixCandidate>& walks) {
     for (const PrefixCandidate& w : walks) by_level[w.level].push_back(w.prefix);
     for (auto& [level, walked] : by_level) {
         std::sort(walked.begin(), walked.end());
-        search_.walk_split(*set_, level, walked);
-        const int sub = search_.split_level(*set_, level)->remainder.sub;
-        for (const size_t p : walked) {
-            depths_[p] = level;
-            prefix_setups_[p].built(sub);
-        }
+        walk_prefixes(level, walked);
     }
 }
 
