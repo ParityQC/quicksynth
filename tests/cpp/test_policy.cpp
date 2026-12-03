@@ -13,8 +13,8 @@
 #include "fixtures.hpp"
 
 #include "quicksynth/policy.hpp"
-#include "quicksynth/search_scales/scan.hpp"
-#include "quicksynth/search_scales/stopping_rule.hpp"
+#include "quicksynth/search_scales/search.hpp"
+#include "quicksynth/search_scales/time_model.hpp"
 #include "quicksynth/synthesise.hpp"
 
 #include <doctest/doctest.h>
@@ -33,7 +33,7 @@ std::vector<int> prefix_scales_of(double eps, const GateSet& g) {
     QuickSynth::Settings s;
     s.gateset = g;
     std::vector<int> out;
-    for (const Stage& stage : stages(eps, g, QuickSynth(s).first_stage(eps, false)))
+    for (const Stage& stage : stages(eps, QuickSynth(s).first_stage(eps, false)))
         out.push_back(stage.settings.prefix_scale.value());
     return out;
 }
@@ -67,23 +67,23 @@ TEST_CASE("Clifford+T splits at scale six below 1e-8") {
     CHECK(prefix_scales_of(1e-9, GateSet::sqrt_t()) == Scales{3, 4, 3});
     QuickSynth::Settings s;
     s.gateset = GateSet::clifford_t();
-    const ScanThenSplit::Settings deep = QuickSynth(s).first_stage(1e-9, false);
+    const StageSettings deep = QuickSynth(s).first_stage(1e-9, false);
     CHECK(!deep.max_prefixes);
     CHECK(split_scales(deep, 6) == std::vector<int>{6});
-    const ScanThenSplit::Settings first = QuickSynth(s).first_stage(1e-8, false);
+    const StageSettings first = QuickSynth(s).first_stage(1e-8, false);
     CHECK(first.max_prefixes == kMaxPrefixes);
     CHECK(split_scales(first, 4) == std::vector<int>{4, 3, 2, 1});
     // later stages keep stage 1's uncapped sets without fallbacks
-    const std::vector<Stage> all = stages(1e-9, s.gateset, deep);
+    const std::vector<Stage> all = stages(1e-9, deep);
     REQUIRE(all.size() == 3);
     for (const Stage& stage : all) CHECK(!stage.settings.fallback_scales);
     CHECK(all[1].changes == "{'prefix_scale': 7, 'split_budget': 300000000.0}");
     CHECK(all[2].settings.split_budget == kDeeperLastBudget);
     CHECK(all[2].changes ==
           "{'prefix_scale': 8, 'split_budget': 15000000000.0, 'point_budget': 1000000000.0}");
-    CHECK(stages(1e-8, s.gateset, first).back().settings.split_budget == 3e9);
+    CHECK(stages(1e-8, first).back().settings.split_budget == 3e9);
     s.gateset = GateSet::sqrt_t();
-    const ScanThenSplit::Settings sqrt_first = QuickSynth(s).first_stage(1e-9, false);
+    const StageSettings sqrt_first = QuickSynth(s).first_stage(1e-9, false);
     CHECK(sqrt_first.max_prefixes == kMaxPrefixes);
     CHECK(sqrt_first.fallback_scales);
 }
@@ -97,12 +97,12 @@ TEST_CASE("the policy reaches the stage settings") {
         s.gateset = g;
         CHECK(QuickSynth(s).first_stage(1e-6, false).scan.stopping_rule == StoppingRule::fixed);
         s.stopping_rule = StoppingRule::model;
-        const ScanThenSplit::Settings first = QuickSynth(s).first_stage(1e-6, false);
+        const StageSettings first = QuickSynth(s).first_stage(1e-6, false);
         CHECK(!first.scan.throughput);
         CHECK(first.scan.rate == kDefaultRate);
         CHECK(first.split_below == kSplitBelow - kEpsilonMargin);
         CHECK(first.scan.stopping_rule == StoppingRule::model);
-        const std::vector<Stage> all = stages(1e-6, g, first);
+        const std::vector<Stage> all = stages(1e-6, first);
         REQUIRE(all.size() > 1);
         for (size_t i = 1; i < all.size(); ++i)
             CHECK(all[i].settings.scan.stopping_rule == StoppingRule::fixed);
@@ -111,14 +111,23 @@ TEST_CASE("the policy reaches the stage settings") {
 }
 
 TEST_CASE("fast runs LevelSearch at its own rate in every stage") {
-    const auto first = [](const GateSet& g, std::optional<double> rate) {
+    const auto first = [](const GateSet& g, std::optional<double> rate, double epsilon = 1e-6) {
         QuickSynth::Settings s;
         s.gateset = g;
         s.fast = true;
         s.rate = rate;
-        return QuickSynth(s).first_stage(1e-6, false);
+        return QuickSynth(s).first_stage(epsilon, false);
     };
-    CHECK(kFineFastRate == 6.0);
+    CHECK(kFineFastRate == 35.0);
+    CHECK(kFineFastDipRate == 15.0);
+    // kFineFastDipRate from 4e-8 up to 1e-7, at the requested epsilon: 1e-7 - margin is
+    // in the dip
+    CHECK(fine_fast_rate(1e-7) == kFineFastRate);
+    CHECK(fine_fast_rate(9e-8) == kFineFastDipRate);
+    CHECK(fine_fast_rate(4e-8) == kFineFastDipRate);
+    CHECK(fine_fast_rate(3.9e-8) == kFineFastRate);
+    CHECK(first(GateSet::sqrt_t(), std::nullopt, 1e-7).level_search_rate == kFineFastRate);
+    CHECK(first(GateSet::sqrt_t(), std::nullopt, 5e-8).level_search_rate == kFineFastDipRate);
     for (const GateSet& g : {GateSet::sqrt_t(), GateSet::clifford_t()}) {
         INFO(g.name());
         CHECK(first(g, std::nullopt).scan.rate == kFastRate);
@@ -133,9 +142,9 @@ TEST_CASE("fast runs LevelSearch at its own rate in every stage") {
     QuickSynth::Settings s;
     s.fast = true;
     s.stopping_rule = StoppingRule::model;
-    const ScanThenSplit::Settings model_first = QuickSynth(s).first_stage(1e-6, false);
+    const StageSettings model_first = QuickSynth(s).first_stage(1e-6, false);
     REQUIRE(model_first.scan.stopping_rule == StoppingRule::model);
-    const std::vector<Stage> all = stages(1e-6, s.gateset, model_first);
+    const std::vector<Stage> all = stages(1e-6, model_first);
     REQUIRE(all.size() > 1);
     CHECK(all[1].settings.scan.stopping_rule == StoppingRule::fixed);
     CHECK(all[1].settings.scan.fine_levels);
@@ -151,20 +160,20 @@ TEST_CASE("finer levels are on unless fine_levels is false") {
         return QuickSynth(s).first_stage(1e-6, false);
     };
     const GateSet sqrt_t = GateSet::sqrt_t();
-    CHECK(kFineDefaultRate == 0.2);
-    const ScanThenSplit::Settings fine_default = fine(sqrt_t, false, std::nullopt);
+    CHECK(kFineDefaultRate == 0.3);
+    const StageSettings fine_default = fine(sqrt_t, false, std::nullopt);
     CHECK(fine_default.scan.fine_levels);
     CHECK(fine_default.scan.rate == kDefaultRate);
     CHECK(fine_default.level_search_rate == kFineDefaultRate);
     CHECK(fine(sqrt_t, false, true).level_search_rate == kFineDefaultRate);
     CHECK(fine(sqrt_t, true, std::nullopt).scan.fine_levels);
     // whole scales at kDefaultRate, the default before the finer levels
-    const ScanThenSplit::Settings whole_default = fine(sqrt_t, false, false);
+    const StageSettings whole_default = fine(sqrt_t, false, false);
     CHECK(!whole_default.scan.fine_levels);
     CHECK(whole_default.scan.rate == kDefaultRate);
     CHECK(!whole_default.split_rate);
     // the fast setting on whole scales, for ablation
-    const ScanThenSplit::Settings whole = fine(sqrt_t, true, false);
+    const StageSettings whole = fine(sqrt_t, true, false);
     CHECK(!whole.scan.fine_levels);
     CHECK(whole.scan.rate == kFastRate);
     CHECK(whole.split_rate == kFastRate);
@@ -176,7 +185,7 @@ TEST_CASE("finer levels are on unless fine_levels is false") {
     // stages run LevelSearch at kFineDefaultRate
     QuickSynth::Settings s;
     s.stopping_rule = StoppingRule::model;
-    const std::vector<Stage> all = stages(1e-6, s.gateset, QuickSynth(s).first_stage(1e-6, false));
+    const std::vector<Stage> all = stages(1e-6, QuickSynth(s).first_stage(1e-6, false));
     REQUIRE(all.size() > 1);
     CHECK(all[0].settings.scan.stopping_rule == StoppingRule::model);
     CHECK(all[0].settings.scan.rate == kDefaultRate);
@@ -187,13 +196,13 @@ TEST_CASE("finer levels are on unless fine_levels is false") {
 TEST_CASE("the stages follow the requested epsilon not the margin") {
     // epsilon - epsilon_margin is below the 1e-7 thresholds
     QuickSynth::Settings s;
-    const ScanThenSplit::Settings first = QuickSynth(s).first_stage(1e-7, false);
+    const StageSettings first = QuickSynth(s).first_stage(1e-7, false);
     CHECK(first.prefix_scale == 2);
     CHECK(first.split_budget == 3e7);
     CHECK(first.split_below == 1e-5 - 1e-15);
     CHECK(first.max_prefixes == 600);
     s.gateset = GateSet::clifford_t();
-    const std::vector<Stage> all = stages(1e-8, s.gateset, QuickSynth(s).first_stage(1e-8, false));
+    const std::vector<Stage> all = stages(1e-8, QuickSynth(s).first_stage(1e-8, false));
     CHECK(all[1].settings.prefix_scale == 5);
     CHECK(!all[1].settings.max_prefixes);
 }
@@ -201,7 +210,7 @@ TEST_CASE("the stages follow the requested epsilon not the margin") {
 TEST_CASE("each stage line prints what the stage changes") {
     QuickSynth::Settings s;
     std::vector<std::string> changes;
-    for (const Stage& stage : stages(1e-6, s.gateset, QuickSynth(s).first_stage(1e-6, false)))
+    for (const Stage& stage : stages(1e-6, QuickSynth(s).first_stage(1e-6, false)))
         changes.push_back(stage.changes);
     const std::vector<std::string> expected{
         "{}",
@@ -216,9 +225,11 @@ TEST_CASE("a slower throughput walks fewer scales") {
     const Unitary& V = calibration_targets()[0];
     std::vector<int> deepest;
     for (double throughput : {reference_throughput(GateSet::sqrt_t()), 1.0}) {
-        ScaleScan::Settings s;
-        s.throughput = throughput;
-        const ScaleScan::Result r = ScaleScan(1e-6, GateSet::sqrt_t(), {}, 1, s).run(V);
+        StageSettings s;
+        s.scan.throughput = throughput;
+        Search search(stage_search(s, 1e-6, nullptr), V);
+        scan(search);
+        const SearchResult r = search.result();
         int K = 0;
         for (const SearchLog& e : r.log) K = std::max(K, e.scale);
         deepest.push_back(K);

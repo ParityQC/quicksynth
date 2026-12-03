@@ -32,6 +32,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace quicksynth {
@@ -52,7 +53,10 @@ struct Level {
 };
 
 struct PrefixSet;  // prefix_sets.hpp
-using PrefixSets = std::vector<std::shared_ptr<const PrefixSet>>;
+using PrefixSetList = std::vector<std::shared_ptr<const PrefixSet>>;
+
+// A coset's place in the ball: its cost and its index in that cost's level.
+using BallPosition = std::pair<int, int>;
 
 // Returns the syllables C T (weight price.t) and C Q, C X Q (weight price.q),
 // C over kConnectors in order; Level::generator indexes this list.
@@ -67,7 +71,8 @@ class CostBall {
 
     // Cached collect_prefixes (prefix_sets.hpp) for the current radius.
     // Thread-safe.
-    const PrefixSets& prefix_sets(const std::vector<int>& scales, std::optional<int64_t> cap) const;
+    const PrefixSetList& prefix_sets(const std::vector<int>& scales,
+                                     std::optional<int64_t> cap) const;
     // Grows the ball to `radius`, polling the interrupt check before each level.
     void build(int radius);
     int radius() const { return radius_; }
@@ -75,7 +80,19 @@ class CostBall {
     const Level& level(int c) const { return levels_.at(c); }
     size_t size() const;
     std::string word(int cost, int index) const;
-    M2 numerator(int cost, int index, int& k) const;
+    // A normal-form syllable: its type (0: T, 1: Q or X Q) and whether its
+    // connector lies in K (only a first syllable's can).
+    struct Syllable {
+        int type;
+        bool bare;
+    };
+    // A coset's normal-form syllables, first to last.
+    std::vector<Syllable> syllables(int cost, int index) const;
+    // A coset's parent (cost, index), its normal form less the last syllable; none
+    // for the root.
+    std::optional<BallPosition> parent(int cost, int index) const;
+    // A coset's element: its normal form multiplied out, sqrt2 powers reduced.
+    CyclotomicMatrix element(int cost, int index) const;
     // Number of cosets of denominator scale k, over all levels.
     int64_t scale_count(int k) const;
 
@@ -90,7 +107,7 @@ class CostBall {
     std::vector<Level> levels_;
     int radius_ = -1;
     mutable std::mutex prefix_mutex_;
-    mutable std::map<std::tuple<int, std::vector<int>, std::optional<int64_t>>, PrefixSets>
+    mutable std::map<std::tuple<int, std::vector<int>, std::optional<int64_t>>, PrefixSetList>
         prefix_cache_;
 };
 

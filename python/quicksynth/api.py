@@ -71,7 +71,7 @@ class _Policy:
     split_below: float
     rate: float
     fast_rate: float
-    fine_fast_rate: float
+    fine_fast_rate: Callable[[float], float]
     fine_rate: float
     prefix_radius: int
     prefix_count: int
@@ -85,7 +85,7 @@ POLICY = _Policy(
     split_below=_core.SPLIT_BELOW,
     rate=_core.RATE,
     fast_rate=_core.FAST_RATE,
-    fine_fast_rate=_core.FINE_FAST_RATE,
+    fine_fast_rate=_core.fine_fast_rate,
     fine_rate=_core.FINE_RATE,
     prefix_radius=_core.PREFIX_RADIUS,
     prefix_count=_core.PREFIX_COUNT,
@@ -99,8 +99,8 @@ POLICY = _Policy(
 - ``epsilon_margin``: searches run at ``epsilon - epsilon_margin``.
 - ``split_below``, ``rate``: split threshold, rate-rule factor.
 - ``fast_rate``: rate-rule factor of ``fast``.
-- ``fine_rate``, ``fine_fast_rate``: LevelSearch's rate on Clifford+sqrt(T), by
-  default and under ``fast``.
+- ``fine_rate``, ``fine_fast_rate(epsilon)``: the level search's rate on
+  Clifford+sqrt(T), by default and under ``fast`` (35, and 15 from 4e-8 up to 1e-7).
 - ``prefix_radius``, ``prefix_count``: split prefix ball.
 - ``rotation_solvable``, ``rotation_solvable_fast``: stage 0's Clifford+sqrt(T)
   count rule, by default and with ``fast``.
@@ -386,6 +386,7 @@ class QuickSynth:
             verbose=cfg.verbose,
             stopping_rule=cfg.stopping_rule,
             fast=cfg.fast,
+            rate=cfg.rate,
             fine_levels=cfg.fine_levels,
             rotation_path=cfg.rotation_path,
             rotation_tolerance=float(cfg.rotation_tolerance),

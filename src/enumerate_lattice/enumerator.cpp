@@ -280,17 +280,18 @@ std::vector<CyclotomicMatrix> Enumerator::matrices(const int64_t* walk_survivors
     return out;
 }
 
-Enumerator::Result Enumerator::enumerate(const Unitary& V, int K, int det_class, int sub) {
+Enumerator::Result Enumerator::enumerate(const Unitary& V, const LatticeLevel& level,
+                                         int det_class) {
     const double start = steady_seconds();
     const GateSet& gateset = region_.gateset();
-    const auto setup = setups_->for_problems(region_, threads_, {{V, det_class}}, K, sub)[0];
-    const std::vector<double>& E = setups_->embedding(gateset, K);
-    const Walk w = walk_of(*setup, K, E);
+    const int K = level.K;
+    const auto setup = setups_->for_problems(region_, threads_, {{V, det_class}}, level)[0];
+    const std::vector<double>& embedding = setups_->embedding(gateset, K);
+    const Walk w = walk_of(*setup, K, embedding);
     const int n = gateset.dim();
-    const WalkResult result = walk(region_.walk_lattice(E), w.inputs(), 0, threads_);
+    const WalkResult result = walk(region_.walk_lattice(embedding), w.inputs(), 0, threads_);
     Result out;
-    out.K = K;
-    out.sub = sub;
+    out.level = level;
     out.det_class = det_class;
     out.points = result.visited;
     const Vec4 target = su2_vector(V);
@@ -305,19 +306,31 @@ Enumerator::Result Enumerator::enumerate(const Unitary& V, int K, int det_class,
     return out;
 }
 
-std::vector<WalkResult> Enumerator::survivors_batch(const std::vector<Problem>& problems, int K,
-                                                    int64_t walk_budget, int sub) {
+std::vector<Enumerator::Survivors> Enumerator::survivors_batch(const std::vector<Problem>& problems,
+                                                               const LatticeLevel& level,
+                                                               int64_t walk_budget) {
     if (problems.empty()) return {};
+    const int K = level.K;
     const GateSet& gateset = region_.gateset();
-    const auto setups = setups_->for_problems(region_, threads_, problems, K, sub);
-    const std::vector<double>& E = setups_->embedding(gateset, K);
+    const auto setups = setups_->for_problems(region_, threads_, problems, level);
+    const std::vector<double>& embedding = setups_->embedding(gateset, K);
     std::vector<Walk> walks;
     walks.reserve(setups.size());
-    for (const auto& setup : setups) walks.push_back(walk_of(*setup, K, E));
+    for (const auto& setup : setups) walks.push_back(walk_of(*setup, K, embedding));
     std::vector<WalkInputs> batch;
     batch.reserve(walks.size());
     for (const Walk& w : walks) batch.push_back(w.inputs());
-    return walk_batch(region_.walk_lattice(E), batch, walk_budget, threads_);
+    const std::vector<WalkResult> results =
+        walk_batch(region_.walk_lattice(embedding), batch, walk_budget, threads_);
+    const size_t n = static_cast<size_t>(gateset.dim());
+    std::vector<Survivors> out;
+    out.reserve(results.size());
+    for (size_t w = 0; w < results.size(); ++w) {
+        const std::vector<int64_t>& rows = results[w].coefficients;
+        out.push_back(
+            {matrices(rows.data(), rows.size() / n, K, problems[w].det_class), results[w].visited});
+    }
+    return out;
 }
 
 }  // namespace quicksynth

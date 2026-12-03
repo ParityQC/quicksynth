@@ -163,11 +163,10 @@ class SetupCache {
   public:
     explicit SetupCache(int64_t capacity) : setups_(capacity), bases_(capacity) {}
 
-    // The set-up of each problem at the scale K = `denominator_exponent`, built
-    // where missing.
+    // The set-up of each problem at `level`, built where missing.
     std::vector<std::shared_ptr<const Setup>> for_problems(
         const SearchRegion& region, int threads, const std::vector<Enumerator::Problem>& problems,
-        int denominator_exponent, int sub);
+        const LatticeLevel& level);
     // Embedding at the scale K = `denominator_exponent`.
     const std::vector<double>& embedding(const GateSet& gateset, int denominator_exponent);
 
@@ -191,11 +190,10 @@ class SetupCache {
         }
     };
 
-    // The set-ups of `directions`, none of them cached, at the scale K =
-    // `denominator_exponent`.
+    // The set-ups of `directions`, none of them cached, at level `at`.
     std::vector<std::shared_ptr<const Setup>> build(const SearchRegion& region, int threads,
                                                     const std::vector<Vec4>& directions,
-                                                    int denominator_exponent, int sub);
+                                                    const LatticeLevel& at);
 
     ClearingMap<Key, std::shared_ptr<const Setup>, KeyHash> setups_;
     ClearingMap<SubBits, std::shared_ptr<const SublatticeBasis>, DirectionBitsHash> bases_;

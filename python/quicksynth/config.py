@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Literal, get_args
 
@@ -57,9 +58,9 @@ class SynthesisConfig:
       below ``POLICY.split_below`` the split walks a fixed number of composite
       scales. Later stages always use it.
     - ``"model"``: a counting model of the gates within ``epsilon`` decides
-      (``search_scales/stopping_rule.hpp``). The scan continues while the next scale's
-      expected saving is worth ``rate`` times its time, up to the integer scale
-      bound; the split picks the best-value prefix scale per composite scale.
+      (``search_scales/stopping_model.hpp``). The scan continues while the next
+      scale's expected saving is worth ``rate`` times its time, up to the integer
+      scale bound; the split picks the best-value prefix scale per composite scale.
       Clifford-symmetric targets and prices in the hundreds (model too large)
       use the fixed stopping rule."""
     fast: bool = False
@@ -67,13 +68,23 @@ class SynthesisConfig:
     second, in the scan and, under the fixed stopping rule, the split: on whole
     scales no walk past the first answer whose predicted time exceeds about 1 s at
     cost 50. Faster near a split scale's point budget, at a slightly higher cost.
-    With ``fine_levels`` LevelSearch's rate is ``POLICY.fine_fast_rate``."""
+    With ``fine_levels`` the level search's rate is
+    ``POLICY.fine_fast_rate(epsilon)``."""
+    rate: float | None = None
+    """Magic states a walk past the first answer must save per second of its
+    predicted time; a positive number. Sets the trade between cost and runtime
+    directly, in place of the rates of the default and of ``fast``: larger is
+    faster and dearer. It is the level search's rate on Clifford+sqrt(T) (default
+    ``POLICY.fine_rate``, ``POLICY.fine_fast_rate(epsilon)`` with ``fast``) and
+    the rate rule's on whole scales (``POLICY.rate``, ``POLICY.fast_rate``); a value
+    tuned for one does not carry over to the other. ``fast`` still sets stage 0's
+    ``rotation_solvable``."""
     fine_levels: bool | None = None
     """Clifford+sqrt(T): search the four finer levels of each denominator scale
     (sublattices delta^sub, delta = 1 - zeta16) and, past the first answer, walk
     the scan or split level whose expected saving most exceeds the rate times
-    its predicted time, ``POLICY.fine_rate`` (``POLICY.fine_fast_rate`` with
-    ``fast``). ``None`` is on; ``False`` walks whole scales only, at
+    its predicted time, ``POLICY.fine_rate`` (``POLICY.fine_fast_rate(epsilon)``
+    with ``fast``). ``None`` is on; ``False`` walks whole scales only, at
     ``POLICY.rate`` (``POLICY.fast_rate`` with ``fast``). No effect on
     Clifford+T. Only stages under the fixed stopping rule use finer levels: with
     ``stopping_rule="model"`` the first stage walks whole scales."""
@@ -113,6 +124,10 @@ class SynthesisConfig:
             raise ValueError("rotation_tolerance must lie in [0, 1)")
         if self.rotation_solvable is not None and self.rotation_solvable < 1:
             raise ValueError("rotation_solvable must be at least 1")
+        if self.rate is not None:
+            if not (math.isfinite(self.rate) and self.rate > 0):
+                raise ValueError("rate must be a positive number")
+            object.__setattr__(self, "rate", float(self.rate))
         object.__setattr__(self, "verbose", bool(self.verbose))
         object.__setattr__(self, "fast", bool(self.fast))
         if self.fine_levels is not None:

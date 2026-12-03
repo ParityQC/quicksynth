@@ -13,6 +13,8 @@
 
 #include "fixtures.hpp"
 
+#include "quicksynth/policy.hpp"
+#include "quicksynth/search_scales/search.hpp"
 #include "quicksynth/data_structures/cost_ball.hpp"
 #include "quicksynth/data_structures/cyclotomic_matrix.hpp"
 #include "quicksynth/enumerate_lattice/enumerator.hpp"
@@ -46,6 +48,27 @@ GateSet run_gateset(const json& run);
 Cost run_cost(const json& run, const CyclotomicMatrix& e);
 // Cost of a search hit; nullopt if none.
 std::optional<int64_t> best_cost(const std::optional<Enumerator::Hit>& best);
+
+// A stage of `gateset` and `price` on one thread, with StageSettings' defaults otherwise.
+StageSettings stage_of(const GateSet& gateset, const Price& price);
+
+// What a scan alone walked: its state and its log.
+struct Scanned {
+    ScanState scan;
+    std::vector<SearchLog> log;
+};
+// The scan of `stage`'s rule alone at `epsilon` around V.
+Scanned scan_stage(const StageSettings& stage, double epsilon, const Unitary& V,
+                   ScanProgress progress = {});
+
+// The search of `stage` at `epsilon` around V, the split's prefixes from `ball` (null: the
+// scan alone).
+SearchResult run_stage(const StageSettings& stage, double epsilon, const Unitary& V,
+                       const std::shared_ptr<const CostBall>& ball = nullptr);
+
+// The fixed rule's split alone of `settings` around V: from the first level that can hold an
+// element, with no scan answer.
+SearchResult split_alone(const SearchSettings& settings, const Unitary& V);
 
 // Checks `got` against `want` ({"element", "n_t", "n_q", "best_cost"}).
 void check_same_circuit(const json& run, const json& want,

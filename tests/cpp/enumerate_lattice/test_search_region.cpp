@@ -91,9 +91,9 @@ TEST_CASE("a finer level holds the level-0 elements that delta^sub divides") {
                     std::vector<std::set<Key>> finest(static_cast<size_t>(L));
                     for (int sub = L - 1; sub >= 1; --sub)
                         for (const Enumerator::Hit& h :
-                             finest_first.enumerate(V, K, det_class, sub).hits)
+                             finest_first.enumerate(V, {K, sub}, det_class).hits)
                             finest[static_cast<size_t>(sub)].insert(key_of(h.element));
-                    const auto all = enumerator.enumerate(V, K, det_class).hits;
+                    const auto all = enumerator.enumerate(V, {K, 0}, det_class).hits;
                     for (int sub = 1; sub < L; ++sub) {
                         INFO(g.name(), " target ", t, " K ", K, " class ", det_class, " sub ", sub);
                         std::set<Key> want, got;
@@ -108,7 +108,7 @@ TEST_CASE("a finer level holds the level-0 elements that delta^sub divides") {
                                 want.insert(key_of(h.element));
                         }
                         for (const Enumerator::Hit& h :
-                             enumerator.enumerate(V, K, det_class, sub).hits)
+                             enumerator.enumerate(V, {K, sub}, det_class).hits)
                             got.insert(key_of(h.element));
                         CHECK(got == want);
                         CHECK(finest[static_cast<size_t>(sub)] == want);
@@ -128,7 +128,7 @@ TEST_CASE("levels count L per scale and step through the sublattices") {
     CHECK(level_at(13, 4).K == 4);
     CHECK(level_at(13, 4).sub == 3);
     const SearchRegion region(1e-5, GateSet::sqrt_t());
-    CHECK(region.estimate_points(5, 2) == doctest::Approx(region.estimate_points(5) / 16));
+    CHECK(region.estimate_points({5, 2}) == doctest::Approx(region.estimate_points(5) / 16));
     CHECK(level_at(region.first_level(1), 1).K == region.first_scale());
 }
 

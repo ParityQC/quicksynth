@@ -125,9 +125,12 @@ int split_radius(const Price& price, const GateSet& gateset, double epsilon, int
 QuickSynth::QuickSynth(Settings settings)
     : settings_(std::move(settings)), price_(searched_price(settings_.gateset, settings_.price)) {}
 
-ScanThenSplit::Settings QuickSynth::first_stage(double epsilon, bool fallback) const {
+StageSettings QuickSynth::first_stage(double epsilon, bool fallback) const {
     const Settings& s = settings_;
-    ScanThenSplit::Settings out;
+    StageSettings out;
+    out.gateset = s.gateset;
+    out.price = price_;
+    out.threads = std::max(1, s.workers);
     if (s.extra_scales) out.scan.extra_scales = *s.extra_scales;
     if (s.point_budget) out.scan.point_budget = *s.point_budget;
     // model stopping rule only if the price has a model at the search target
@@ -149,7 +152,7 @@ ScanThenSplit::Settings QuickSynth::first_stage(double epsilon, bool fallback) c
         out.scan.rate = kFastRate;
         out.split_rate = kFastRate;
     }
-    out.level_search_rate = s.fast ? kFineFastRate : kFineDefaultRate;
+    out.level_search_rate = s.fast ? fine_fast_rate(epsilon) : kFineDefaultRate;
     if (s.rate) {
         out.scan.rate = *s.rate;
         out.split_rate = *s.rate;
@@ -167,7 +170,7 @@ ScanThenSplit::Settings QuickSynth::first_stage(double epsilon, bool fallback) c
 
 // Prefix ball for stopping_extra_scales, sized for kMaxPrefixes of the deepest;
 // null for the fixed stopping rule or no extra scales.
-std::shared_ptr<CostBall> QuickSynth::stopping_ball(const ScanThenSplit::Settings& stage) const {
+std::shared_ptr<CostBall> QuickSynth::stopping_ball(const StageSettings& stage) const {
     if (stage.scan.stopping_rule != StoppingRule::model) return nullptr;
     const std::vector<int> more = stopping_extra_scales(stage.prefix_scale.value());
     if (more.empty()) return nullptr;
@@ -290,30 +293,30 @@ std::optional<Synthesised> QuickSynth::cheaper_than(const Unitary& U, double eps
         if (found) return std::nullopt;  // final on Clifford+T
     }
     const bool fallback = s.stopping_rule == StoppingRule::model && stopping_fallback(U);
-    const std::vector<Stage> all = stages(epsilon, s.gateset, first_stage(epsilon, fallback));
+    const std::vector<Stage> all = stages(epsilon, first_stage(epsilon, fallback));
     const double target = epsilon - kEpsilonMargin;
-    const int threads = std::max(1, s.workers);
     for (size_t i = 1; i <= all.size(); ++i) {
         poll_interrupt();
         if (deadline && wall_seconds() > *deadline) return std::nullopt;
-        ScanThenSplit::Settings stage = all[i - 1].settings;
+        StageSettings stage = all[i - 1].settings;
         stage.scan.incumbent = cost;
-        // the scan alone first: at most prices it reaches the incumbent and
-        // the split's prefix ball is never built
-        ScaleScan scan(target, s.gateset, price_, threads, stage.scan);
-        const ScaleScan::Result alone = scan.run(U);
+        // the scan first: at most prices it reaches the incumbent and the split's prefix
+        // ball is never built
+        Search search(stage_search(stage, target, nullptr), U);
+        scan(search);
+        const ScanState& scanned = search.scan();
         // nothing below the incumbent at any scale
-        if (alone.incumbent_reached && !(alone.best && alone.best->cost.value < cost))
+        if (scanned.incumbent_reached && !(scanned.best && scanned.best->cost.value < cost))
             return std::nullopt;
-        ScanThenSplit::Result found{alone.best, scan_summary(alone), {}};
-        if (!alone.incumbent_reached && !alone.certified) {
-            ScanThenSplit search(target, s.gateset, price_, threads,
-                                 stage_ball(epsilon, stage.prefix_scale.value()), stage,
-                                 stopping_ball(stage));
-            found = search.run(U);
+        if (split_wanted(search)) {
+            const auto ball = stage_ball(epsilon, stage.prefix_scale.value());
+            const auto more = stopping_ball(stage);
+            search.set_prefix_sets(stage_prefix_sets(stage, target, *ball, more.get()));
+            split(search);
         }
+        SearchResult found = search.result();
         if (!found.best || found.best->cost.value >= cost) {
-            if (alone.certified) return std::nullopt;  // the optimum is no cheaper
+            if (scanned.certified) return std::nullopt;  // the optimum is no cheaper
             continue;
         }
         const CyclotomicMatrix& e = found.best->element;
@@ -337,9 +340,9 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
         throw std::invalid_argument(
             "t_cost exceeds two sqrt(T) gates, so T is never used; set t_cost <= 2 * q_cost");
     const double target = epsilon - kEpsilonMargin;
-    // targets outside the model use the fixed stopping rule in every stage
+    // targets with a Clifford symmetry run stage 1 under the fixed rule (stopping_fallback)
     const bool fallback = s.stopping_rule == StoppingRule::model && stopping_fallback(U);
-    const std::vector<Stage> all = stages(epsilon, s.gateset, first_stage(epsilon, fallback));
+    const std::vector<Stage> all = stages(epsilon, first_stage(epsilon, fallback));
     const size_t n = all.size();
     Synthesised out;
     // stage 0's word when the stages search for a cheaper one
@@ -368,18 +371,19 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
                                    format("%.0f", wall_seconds() - start) + " s (time_limit " +
                                    s.time_limit_text + " s)");
         }
-        auto ball = stage_ball(epsilon, stage.settings.prefix_scale.value());
-        ScanThenSplit search(target, s.gateset, price_, std::max(1, s.workers), ball,
-                             stage.settings, stopping_ball(stage.settings));
-        ScaleScan::Progress progress;
+        const auto ball = stage_ball(epsilon, stage.settings.prefix_scale.value());
+        const auto more = stopping_ball(stage.settings);
+        ScanProgress progress;
         if (s.verbose)
             progress = [](const Enumerator::Result& r, double est) {
                 std::vector<int64_t> costs;
                 for (const Enumerator::Hit& h : r.hits) costs.push_back(h.cost.value);
-                print_line(walk_line(r.K, r.det_class, r.points, std::move(costs), est, r.seconds),
-                           true);
+                print_line(
+                    walk_line(r.level.K, r.det_class, r.points, std::move(costs), est, r.seconds),
+                    true);
             };
-        ScanThenSplit::Result found = search.run(U, progress);
+        SearchResult found =
+            run_search(stage_search(stage.settings, target, ball.get(), more.get()), U, progress);
         for (const SearchLog& entry : found.log) out.log.emplace_back(static_cast<int>(i), entry);
         if (s.verbose)
             print_line("stage " + std::to_string(i) + "/" + std::to_string(n) + " " +
@@ -409,8 +413,7 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
 }
 
 void QuickSynth::prepare(double epsilon) const {
-    const Settings& s = settings_;
-    for (const Stage& stage : stages(epsilon, s.gateset, first_stage(epsilon, false))) {
+    for (const Stage& stage : stages(epsilon, first_stage(epsilon, false))) {
         const int scale = stage.settings.prefix_scale.value();
         auto ball = stage_ball(epsilon, scale);
         ball->prefix_sets(split_scales(stage.settings, scale), stage.settings.max_prefixes);

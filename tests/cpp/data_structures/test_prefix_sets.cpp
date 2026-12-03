@@ -31,9 +31,9 @@ namespace {
 // The set with each prefix's cost (its ball level).
 json as_json(const Pricer& pricer, const PrefixSet& s) {
     json costs = json::array(), elements = json::array();
-    for (const CyclotomicMatrix& p : s.prefixes) {
-        costs.push_back(pricer.price(p).value);
-        elements.push_back(row_of(p));
+    for (const Prefix& p : s.prefixes) {
+        costs.push_back(pricer.price(p.element).value);
+        elements.push_back(row_of(p.element));
     }
     return {{"scale", s.scale}, {"costs", costs}, {"elements", elements}};
 }
@@ -48,7 +48,7 @@ TEST_CASE("the prefix sets are the reference's capped and uncapped") {
         const std::vector<int> scales = p["scales"];
         const std::optional<int64_t> cap = optional_of(p["cap"]);
         const std::vector<PrefixSet> sets = collect_prefixes(*ball, scales, cap);
-        const PrefixSets& kept = ball->prefix_sets(scales, cap);
+        const PrefixSetList& kept = ball->prefix_sets(scales, cap);
         const Pricer pricer =
             Pricer::for_gateset(p["use_q"] ? GateSet::sqrt_t() : GateSet::clifford_t(), {1, 3});
         REQUIRE(sets.size() == p["sets"].size());
@@ -68,7 +68,7 @@ TEST_CASE("a prefix set holds the elements of its denominator scale") {
         const std::vector<PrefixSet> sets = collect_prefixes(*ball, {scale}, std::nullopt);
         REQUIRE(sets.size() == 1);
         CHECK(sets[0].prefixes.size() == count);
-        for (const CyclotomicMatrix& p : sets[0].prefixes) CHECK(p.denominator_exponent == scale);
+        for (const Prefix& p : sets[0].prefixes) CHECK(p.element.denominator_exponent == scale);
     }
 }
 
@@ -77,7 +77,8 @@ TEST_CASE("denominator zero means monomial and not Clifford") {
     const auto ball = recorded_prefix_ball("sqrtT");
     const std::vector<PrefixSet> sets = collect_prefixes(*ball, {0}, std::nullopt);
     REQUIRE(sets.size() == 1);
-    for (const CyclotomicMatrix& p : sets[0].prefixes) {
+    for (const Prefix& prefix : sets[0].prefixes) {
+        const CyclotomicMatrix& p = prefix.element;
         int zeros = 0;
         for (int a = 0; a < 2; ++a)
             for (int b = 0; b < 2; ++b) {
@@ -88,6 +89,37 @@ TEST_CASE("denominator zero means monomial and not Clifford") {
         CHECK(p.denominator_exponent == 0);
         CHECK(zeros == 2);
     }
+}
+
+TEST_CASE("a prefix's form holds its cost and syllables and which children the set holds") {
+    // radius-6 scale-2 set at (1, 3): the 8 prefixes of level 6 ending in T of cost
+    // 2-3 have children P C T and P C Q in the set, the 8 of cost 5 only P C T
+    const auto ball = recorded_prefix_ball("sqrtT");
+    const PrefixSet set = collect_prefixes(*ball, {2}, std::nullopt)[0];
+    const Pricer pricer = Pricer::for_gateset(GateSet::sqrt_t(), {1, 3});
+    int both = 0, t_only = 0;
+    for (const Prefix& p : set.prefixes) {
+        const PrefixForm& f = p.form;
+        CHECK(f.cost == pricer.price(p.element).value);
+        CHECK(f.cost == f.n_t + 3 * f.n_q);
+        if (f.extended[0] && f.extended[1]) {
+            ++both;
+            CHECK(f.cost <= 3);
+        }
+        if (f.extended[0] && !f.extended[1]) {
+            ++t_only;
+            CHECK(f.cost == 5);
+        }
+        CHECK_FALSE((!f.extended[0] && f.extended[1]));
+    }
+    CHECK(both == 8);
+    CHECK(t_only == 8);
+    // T S H T: a bare first syllable; S H T S H T: none
+    const PrefixSet one = collect_prefixes(*ball, {1}, std::nullopt)[0];
+    int bare = 0;
+    for (const Prefix& p : one.prefixes) bare += p.form.bare_first.has_value();
+    CHECK(bare > 0);
+    CHECK(bare < static_cast<int>(one.prefixes.size()));
 }
 
 TEST_CASE("the scales of a split are its own and then every shallower one") {

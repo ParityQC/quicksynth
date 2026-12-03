@@ -13,24 +13,36 @@
 
 #include <algorithm>
 #include <iterator>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <utility>
 
 namespace quicksynth {
 
-namespace {
-
-PrefixSet prefix_set(int scale, std::vector<CyclotomicMatrix> prefixes) {
-    PrefixSet set;
-    set.scale = scale;
-    set.prefixes = std::move(prefixes);
-    for (const CyclotomicMatrix& p : set.prefixes)
-        set.inverses.push_back(dagger(matrix_unitary(p)));
-    return set;
+PrefixSet::PrefixSet(const CostBall& ball, int scale, const std::vector<BallPosition>& positions)
+    : scale(scale) {
+    for (const auto& [cost, at] : positions) {
+        const CyclotomicMatrix e = ball.element(cost, at);
+        if (e.denominator_exponent != scale)
+            throw std::logic_error("prefixes: a coset's scale is stale");
+        prefixes.push_back({e, dagger(matrix_unitary(e)), PrefixForm{}});
+    }
+    std::map<BallPosition, size_t> index;
+    for (size_t i = 0; i < positions.size(); ++i) index[positions[i]] = i;
+    for (size_t i = 0; i < positions.size(); ++i) {
+        const auto [cost, at] = positions[i];
+        const std::vector<CostBall::Syllable> syllables = ball.syllables(cost, at);
+        PrefixForm& form = prefixes[i].form;
+        form.cost = cost;
+        for (const CostBall::Syllable& s : syllables) ++(s.type == 0 ? form.n_t : form.n_q);
+        if (!syllables.empty() && syllables.front().bare) form.bare_first = syllables.front().type;
+        const std::optional<BallPosition> parent = ball.parent(cost, at);
+        if (parent && index.count(*parent))
+            prefixes[index.at(*parent)].form.extended[static_cast<size_t>(syllables.back().type)] =
+                true;
+    }
 }
-
-}  // namespace
 
 std::vector<int> prefix_scales(int scale) {
     std::vector<int> scales{scale};
@@ -41,7 +53,7 @@ std::vector<int> prefix_scales(int scale) {
 std::vector<PrefixSet> collect_prefixes(const CostBall& ball, const std::vector<int>& scales,
                                         std::optional<int64_t> cap) {
     const std::set<int> wanted(scales.begin(), scales.end());
-    std::vector<std::vector<CyclotomicMatrix>> found(wanted.size());
+    std::vector<std::vector<BallPosition>> positions(wanted.size());
     const auto slot = [&](int scale) {
         return static_cast<size_t>(std::distance(wanted.begin(), wanted.find(scale)));
     };
@@ -51,23 +63,18 @@ std::vector<PrefixSet> collect_prefixes(const CostBall& ball, const std::vector<
         for (size_t i = 0; i < level.size(); ++i) {
             const int scale = level.sqrt2_exponent[i];
             if (wanted.count(scale) == 0) continue;
-            CyclotomicMatrix e;
-            e.matrix = ball.numerator(c, static_cast<int>(i), e.denominator_exponent);
-            if (e.denominator_exponent != scale)
-                throw std::logic_error("prefixes: a coset's scale is stale");
-            found[slot(scale)].push_back(e);
+            positions[slot(scale)].emplace_back(c, static_cast<int>(i));
         }
-        if (cap && std::all_of(found.begin(), found.end(), [&](const auto& f) {
-                return static_cast<int64_t>(f.size()) >= *cap;
+        if (cap && std::all_of(positions.begin(), positions.end(), [&](const auto& p) {
+                return static_cast<int64_t>(p.size()) >= *cap;
             }))
             break;
     }
     std::vector<PrefixSet> out;
     for (int scale : scales) {
-        std::vector<CyclotomicMatrix> prefixes = found[slot(scale)];
-        if (cap && static_cast<int64_t>(prefixes.size()) > *cap)
-            prefixes.resize(static_cast<size_t>(*cap));
-        out.push_back(prefix_set(scale, std::move(prefixes)));
+        std::vector<BallPosition> at = positions[slot(scale)];
+        if (cap && static_cast<int64_t>(at.size()) > *cap) at.resize(static_cast<size_t>(*cap));
+        out.emplace_back(ball, scale, at);
     }
     return out;
 }

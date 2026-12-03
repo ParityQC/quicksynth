@@ -80,7 +80,8 @@ std::optional<int64_t> walk_minimum(const GateSet& g, const Price& price, double
     for (int l = 0; l <= last; ++l) {
         const int K = (l + L - 1) / L, sub = L * K - l;
         for (int j = 0; j < GateSet::kDeterminantClasses; ++j)
-            for (const Enumerator::Hit& h : enumerator.enumerate(z_rotation(theta), K, j, sub).hits)
+            for (const Enumerator::Hit& h :
+                 enumerator.enumerate(z_rotation(theta), {K, sub}, j).hits)
                 if (!best || h.cost.value < *best) best = h.cost.value;
     }
     return best;

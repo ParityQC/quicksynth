@@ -86,9 +86,9 @@ TEST_CASE("a set-up lost to a clear and met again in the same batch is cached ag
     const int K = region.first_scale();
     SetupCache setups(1);
     const auto first = setups.for_problems(
-        region, 1, {{targets[0], 0}, {targets[1], 0}, {targets[2], 0}, {targets[1], 0}}, K, 0);
+        region, 1, {{targets[0], 0}, {targets[1], 0}, {targets[2], 0}, {targets[1], 0}}, {K, 0});
     CHECK(first[3].get() == first[1].get());
-    const auto again = setups.for_problems(region, 1, {{targets[1], 0}, {targets[2], 0}}, K, 0);
+    const auto again = setups.for_problems(region, 1, {{targets[1], 0}, {targets[2], 0}}, {K, 0});
     CHECK(again[0].get() == first[1].get());
     CHECK(again[1].get() == first[2].get());
 }

@@ -95,23 +95,22 @@ std::vector<int8_t> CostBall::chain(int cost, int index) const {
     return chain;
 }
 
-M2 CostBall::numerator(int cost, int index, int& k) const {
+CyclotomicMatrix CostBall::element(int cost, int index) const {
     const std::vector<int8_t> path = chain(cost, index);
-    M2 m{};
-    m[0][0][0] = 1;
-    m[1][1][0] = 1;
-    k = 0;
+    CyclotomicMatrix e;
+    e.matrix[0][0][0] = 1;
+    e.matrix[1][1][0] = 1;
     for (auto it = path.rbegin(); it != path.rend(); ++it) {
         const SyllableGenerator& g = generators_[*it];
-        m = matrix_mul(m, g.matrix);
-        k += g.sqrt2_exponent;
-        reduce_sqrt2(m, k);
+        e.matrix = matrix_mul(e.matrix, g.matrix);
+        e.denominator_exponent += g.sqrt2_exponent;
+        reduce_sqrt2(e.matrix, e.denominator_exponent);
     }
-    return m;
+    return e;
 }
 
-const PrefixSets& CostBall::prefix_sets(const std::vector<int>& scales,
-                                        std::optional<int64_t> cap) const {
+const PrefixSetList& CostBall::prefix_sets(const std::vector<int>& scales,
+                                           std::optional<int64_t> cap) const {
     const auto key = std::make_tuple(radius_, scales, cap);
     {
         std::lock_guard<std::mutex> lock(prefix_mutex_);
@@ -120,7 +119,7 @@ const PrefixSets& CostBall::prefix_sets(const std::vector<int>& scales,
     }
     // Collect unlocked: the interrupt hook takes the GIL, and a GIL holder may
     // be waiting for this lock.
-    PrefixSets sets;
+    PrefixSetList sets;
     for (PrefixSet& s : collect_prefixes(*this, scales, cap))
         sets.push_back(std::make_shared<const PrefixSet>(std::move(s)));
     std::lock_guard<std::mutex> lock(prefix_mutex_);
@@ -142,6 +141,21 @@ std::string CostBall::word(int cost, int index) const {
     return w;
 }
 
+std::vector<CostBall::Syllable> CostBall::syllables(int cost, int index) const {
+    const std::vector<int8_t> path = chain(cost, index);
+    std::vector<Syllable> out;
+    for (auto it = path.rbegin(); it != path.rend(); ++it)
+        out.push_back({generators_[*it].word.back() == 'T' ? 0 : 1, connector_in_K_[*it]});
+    return out;
+}
+
+std::optional<BallPosition> CostBall::parent(int cost, int index) const {
+    const Level& l = levels_.at(cost);
+    const int g = l.generator[index];
+    if (g < 0) return std::nullopt;
+    return std::make_pair(cost - generators_[g].weight, static_cast<int>(l.parent_index[index]));
+}
+
 void CostBall::grow(int c) {
     // The identity takes every generator; other cosets only connectors outside
     // K (normal-form successors). Each parent numerator is computed once.
@@ -158,13 +172,12 @@ void CostBall::grow(int c) {
         const Level& parent = levels_[pc];
         for (size_t pi = 0; pi < parent.size(); ++pi) {
             const bool root = parent.generator[pi] < 0;
-            int k0;
-            const M2 base = numerator(pc, static_cast<int>(pi), k0);
+            const CyclotomicMatrix base = element(pc, static_cast<int>(pi));
             for (size_t gi = 0; gi < generators_.size(); ++gi) {
                 const SyllableGenerator& g = generators_[gi];
                 if (g.weight != w || (!root && connector_in_K_[gi])) continue;
-                M2 m = matrix_mul(base, g.matrix);
-                int k = k0 + g.sqrt2_exponent;
+                M2 m = matrix_mul(base.matrix, g.matrix);
+                int k = base.denominator_exponent + g.sqrt2_exponent;
                 reduce_sqrt2(m, k);
                 level.parent_index.push_back(static_cast<int32_t>(pi));
                 level.generator.push_back(static_cast<int8_t>(gi));
