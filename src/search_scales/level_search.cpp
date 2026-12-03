@@ -277,9 +277,9 @@ std::optional<PrefixCandidate> LevelSearchRun::most_valuable_prefix_walk(size_t 
                                                                          int64_t best) const {
     const SearchSettings& s = search_.settings();
     const int cov = scan_.level;
-    const Progress& prefix = split_->prefixes[p];
+    const Progress& prefix_progress = split_->prefixes[p];
     std::optional<PrefixCandidate> pick;
-    const int lo = std::max(cov, prefix.level);
+    const int lo = std::max(cov, prefix_progress.level);
     for (int y = lo + 1; y <= lo + s.levels * kSplitScaleGuard; ++y) {
         const std::optional<SplitLevel> at = search_.split_level(split_->set, y);
         if (!at) continue;
@@ -290,8 +290,8 @@ std::optional<PrefixCandidate> LevelSearchRun::most_valuable_prefix_walk(size_t 
             split_scale_bound(s.gateset, s.price, level_at(y, s.levels).K);
         if (bound && *bound >= static_cast<double>(best)) break;
         const double seconds = GateSet::kDeterminantClasses *
-                               (walk_seconds(walk_est) + prefix.setup_seconds(at->remainder.sub));
-        const PrefixWalk walk{p, prefix.level, y};
+                               (walk_seconds(walk_est) + prefix_progress.setup_seconds(at->remainder.sub));
+        const PrefixWalk walk{p, prefix_progress.level, y};
         const double value = gain_->split(cov, {walk}, best) - rates_.split * seconds;
         if (value > (pick ? pick->value : 0.0)) pick = PrefixCandidate{walk, seconds, value};
     }
@@ -326,8 +326,9 @@ Batch LevelSearchRun::most_valuable_batch(int64_t best) const {
         [](const PrefixCandidate& a, const PrefixCandidate& b) { return a.value > b.value; });
     walks.resize(std::min(walks.size(), gain_->batch(split_->prefixes.size())));
     if (walks.empty()) return {};
-    const double together = batch_value(walks, best);
-    if (together > 0.0) return {std::move(walks), together};
+    const double collective_value = batch_value(walks, best);
+    if (collective_value > 0.0) return {std::move(walks), collective_value};
+    // if the collective value is negative, return just the very best prefix walk.
     walks.resize(1);
     const double alone = walks.front().value;
     return {std::move(walks), alone};
@@ -346,11 +347,13 @@ double LevelSearchRun::batch_value(const std::vector<PrefixCandidate>& walks, in
 
 // Walks the batch level by level, each level's prefixes in ascending order.
 void LevelSearchRun::walk_batch(const std::vector<PrefixCandidate>& walks) {
+    // Sort the walks by their level into into a map then walk each level. The order does not really
+    //  matter here.
     std::map<int, std::vector<size_t>> by_level;
     for (const PrefixCandidate& c : walks) by_level[c.walk.to].push_back(c.walk.prefix);
-    for (auto& [level, walked] : by_level) {
-        std::sort(walked.begin(), walked.end());
-        walk_prefixes(level, walked);
+    for (auto& [level, to_walk] : by_level) {
+        std::sort(to_walk.begin(), to_walk.end());
+        walk_prefixes(level, to_walk);
     }
 }
 
