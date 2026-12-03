@@ -65,10 +65,12 @@ Search::Search(SearchSettings settings, const Unitary& V, ScanProgress progress)
       scan_enumerator_(settings_.epsilon, settings_.gateset, settings_.price, settings_.threads,
                        Enumerator::Settings{}),
       pricer_(Pricer::for_gateset(settings_.gateset, settings_.price)) {
+    // the model rule and the level search price their walks with the census
+    if (!has_stopping_model(settings_.gateset, settings_.price, scan_enumerator_.first_scale()))
+        settings_.rule = SearchRule::fixed;
     if (settings_.rule == SearchRule::model)
         model_ = stopping_model(settings_.gateset, settings_.price, settings_.epsilon,
                                 scan_enumerator_.first_scale());
-    if (settings_.rule == SearchRule::model && !model_) settings_.rule = SearchRule::fixed;
     prepare_split();
 }
 

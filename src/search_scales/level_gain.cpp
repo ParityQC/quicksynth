@@ -10,7 +10,7 @@
 #include "quicksynth/search_scales/level_gain.hpp"
 
 #include "quicksynth/search_scales/census.hpp"
-#include "quicksynth/search_scales/stopping_model.hpp"
+#include "quicksynth/data_structures/su2.hpp"
 #include "quicksynth/support/lru.hpp"
 
 #include <algorithm>
@@ -145,36 +145,6 @@ double CensusGain::split(int cov, const std::vector<PrefixWalk>& walks, int64_t 
         }
         return v;
     });
-}
-
-double DecayGain::reached(int l) const {
-    const double o = std::max(0, l - first_);
-    return kDecayFirstSaving * (1.0 - std::pow(kDecayPerLevel, o)) / (1.0 - kDecayPerLevel);
-}
-
-double DecayGain::scan(int cov, int a, const std::vector<int>& depths, int64_t best) const {
-    double gain = reached(a) - reached(cov);
-    // the split walks every prefix together, so their depths are equal
-    const int scov = depths.empty() ? cov : depths.front();
-    if (scov > cov) gain -= kDecaySplitCoverage * (reached(std::min(a, scov)) - reached(cov));
-    return static_cast<double>(best) * gain;
-}
-
-double DecayGain::split(int cov, const std::vector<PrefixWalk>& walks, int64_t best) const {
-    if (walks.empty()) return 0.0;
-    // the walks share one level; each prefix saves its share of it
-    const PrefixWalk& w = walks.front();
-    const double share = static_cast<double>(walks.size()) / static_cast<double>(prefixes_);
-    return static_cast<double>(best) * kDecaySplitCoverage *
-           (reached(w.to) - reached(std::max(cov, w.from))) * share;
-}
-
-std::unique_ptr<LevelGain> level_gain(const GateSet& gateset, const Price& price, double epsilon,
-                                      const Unitary& V, int start, int first_answer_level,
-                                      const PrefixSet* split) {
-    if (stopping_fallback(V) || !has_stopping_model(gateset, price, start))
-        return std::make_unique<DecayGain>(first_answer_level, split ? split->prefixes.size() : 0);
-    return std::make_unique<CensusGain>(gateset, price, epsilon, start, split);
 }
 
 }  // namespace quicksynth

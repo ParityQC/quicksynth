@@ -19,9 +19,9 @@
 //
 // After the first answer each round prices the scan's levels past its last (cov)
 // and, for each of the split's prefixes, the composite levels past its own last
-// and cov. A candidate's value is its expected saving (LevelGain) minus a rate
+// and cov. A candidate's value is its expected saving (CensusGain) minus a rate
 // times its predicted seconds: walk_seconds per walk plus the LLL set-ups of subs
-// not yet built. The split's candidate is a batch: the LevelGain::batch prefixes
+// not yet built. The split's candidate is a batch: the kPrefixBatch prefixes
 // of largest positive value, each to its most valuable level, priced together.
 // The round walks the scan's level or the batch, whichever is worth more (ties
 // to the scan); the search stops when neither is worth its time. Candidates stop
@@ -39,7 +39,8 @@ namespace quicksynth {
 // per-walk leaf cap leaves head-room over a low rotated-region estimate.
 constexpr double kSkipHeadroom = 4.0;
 
-// The level search of `search`, whose levels are finer levels (levels > 1).
+// The level search of `search`, whose levels are finer levels (levels > 1) and whose price
+// has a census (has_stopping_model).
 void search_levels(Search& search);
 
 }  // namespace quicksynth

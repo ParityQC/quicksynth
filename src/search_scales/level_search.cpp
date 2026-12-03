@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <map>
-#include <memory>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -52,7 +51,7 @@ struct Split {
 };
 
 // The candidates of a round after the first answer. A candidate's value is its expected saving
-// (LevelGain) less the rate times its predicted seconds.
+// (CensusGain) less the rate times its predicted seconds.
 // The scan's: its level past cov.
 struct ScanCandidate {
     int level;
@@ -117,7 +116,7 @@ class LevelSearchRun {
     std::optional<int> first_answer_level_;
 
     // after the first answer
-    std::unique_ptr<LevelGain> gain_;
+    std::optional<CensusGain> gain_;
     LevelRates rates_{};
 };
 
@@ -203,8 +202,7 @@ void LevelSearchRun::walk_while_worth_it() {
     const SearchSettings& s = search_.settings();
     choose_split_after_answer();
     const PrefixSet* prefix_set = split_ ? &search_.prefix_set(split_->set) : nullptr;
-    gain_ = level_gain(s.gateset, s.price, s.epsilon, search_.target(),
-                       search_.lattice().first_scale(), *first_answer_level_, prefix_set);
+    gain_.emplace(s.gateset, s.price, s.epsilon, search_.lattice().first_scale(), prefix_set);
     rates_ = gain_->rates(s.level_search.rate);
     while (walk_round()) {
     }
@@ -324,7 +322,7 @@ Batch LevelSearchRun::most_valuable_batch(int64_t best) const {
     std::stable_sort(
         walks.begin(), walks.end(),
         [](const PrefixCandidate& a, const PrefixCandidate& b) { return a.value > b.value; });
-    walks.resize(std::min(walks.size(), gain_->batch(split_->prefixes.size())));
+    walks.resize(std::min(walks.size(), kPrefixBatch));
     if (walks.empty()) return {};
     const double collective_value = batch_value(walks, best);
     if (collective_value > 0.0) return {std::move(walks), collective_value};

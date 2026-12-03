@@ -69,7 +69,8 @@ SearchSettings stage_search(const StageSettings& stage, double epsilon, const Co
     out.threads = stage.threads;
     out.incumbent = stage.scan.incumbent;
     // The rule: the model rule where asked for and the price has a model, else the level
-    // search on finer levels of Clifford+sqrt(T) with a rate, else the fixed rule.
+    // search on finer levels of Clifford+sqrt(T) with a rate, else the fixed rule. Search
+    // runs the level search's finer levels under the fixed rule where the price has no census.
     const bool model = model_rule(stage, epsilon);
     out.levels = stage.scan.fine_levels && !model ? levels_per_scale(gateset) : 1;
     const std::optional<double> level_rate =

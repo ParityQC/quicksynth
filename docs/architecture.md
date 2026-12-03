@@ -312,6 +312,9 @@ saves the gates it reaches first: those whose normal form starts with it and
 with no longer prefix of the set. The round walks the scan's best level or the
 split's batch of the `kPrefixBatch` most valuable prefixes, each to its own
 level, whichever is worth more, and stops when neither has positive value.
+The expected saving comes from the census of normal forms (`level_gain.hpp`).
+Where the price has no census (`has_stopping_model`), the fixed rule walks the
+finer levels instead.
 
 The model rule walks whole scales. Before each it asks whether the expected
 saving, from the census of normal forms, is worth `rate` times the scale's time

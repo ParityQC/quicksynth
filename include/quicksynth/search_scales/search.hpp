@@ -60,7 +60,7 @@ struct SearchSettings {
     GateSet gateset = GateSet::sqrt_t();
     Price price;
     int threads = 1;
-    // model: requires has_stopping_model(gateset, price, epsilon), else the fixed rule
+    // model and levels: require has_stopping_model(gateset, price, epsilon), else the fixed rule
     SearchRule rule = SearchRule::fixed;
     int levels = 1;  // levels per scale; 1: whole scales
     // cost to beat: the scan and the split stop where the scale bound reaches it
@@ -88,7 +88,7 @@ struct SearchSettings {
         double below = 0.0;
     } split;
     struct LevelSearch {
-        double rate = 0.0;  // magic states per predicted second; LevelGain::rates splits it
+        double rate = 0.0;  // magic states per predicted second; CensusGain::rates splits it
         // before the first answer, leave out a level whose set-ups take longer than its
         // walks (level_search.hpp)
         bool skip_setup_levels = true;
@@ -132,7 +132,6 @@ class Search {
     Search(SearchSettings settings, const Unitary& V, ScanProgress progress = {});
 
     const SearchSettings& settings() const { return settings_; }
-    const Unitary& target() const { return V_; }
     // The scan's enumerator: its estimates, region and first scale.
     const Enumerator& lattice() const { return scan_enumerator_; }
     // The model rule's model; null under the other rules.
