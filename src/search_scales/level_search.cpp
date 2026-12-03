@@ -78,9 +78,9 @@ class LevelSearchRun {
 
   private:
     void walk_scan(int l);
-    // Walks composite level l of the split's set on `prefixes`; returns the remainder's sub.
-    int walk_split(int l, const std::vector<size_t>& prefixes);
-    double walk_points(const SplitLevel& at) const;
+    // Points one walk encloses: of scan level l, or of split level `at` (its remainder's).
+    double estimate_walk_points(int l) const;
+    double estimate_walk_points(const SplitLevel& at) const;
 
     // Before the first answer: the current set's levels past the scan's, up to the split
     // budget, until one answers.
@@ -116,14 +116,14 @@ void LevelSearchRun::walk_scan(int l) {
     scan_setups_.built(level_at(l, search_.settings().levels).sub);
 }
 
-int LevelSearchRun::walk_split(int l, const std::vector<size_t>& prefixes) {
-    search_.walk_split(*set_, l, prefixes);
-    return search_.split_level(*set_, l)->remainder.sub;
-}
-
 // The budgets and prices count the points a walk encloses (estimate_walk_points()); the
 // logs keep estimate_points().
-double LevelSearchRun::walk_points(const SplitLevel& at) const {
+double LevelSearchRun::estimate_walk_points(int l) const {
+    const auto [K, sub] = level_at(l, search_.settings().levels);
+    return search_.lattice().region().estimate_walk_points(K, sub);
+}
+
+double LevelSearchRun::estimate_walk_points(const SplitLevel& at) const {
     return search_.lattice().region().estimate_walk_points(at.remainder.K, at.remainder.sub);
 }
 
@@ -132,8 +132,7 @@ void LevelSearchRun::scan_until_answer() {
     const SearchRegion& region = search_.lattice().region();
     const int first = region.first_level(s.levels);
     for (int l = first;; ++l) {
-        const auto [K, sub] = level_at(l, s.levels);
-        if (region.estimate_walk_points(K, sub) > s.scan.point_budget) break;
+        if (estimate_walk_points(l) > s.scan.point_budget) break;
         walk_scan(l);
         if (search_.scan().best) break;
     }
@@ -153,15 +152,16 @@ void LevelSearchRun::split_until_answer() {
 }
 
 void LevelSearchRun::split_set_until_answer() {
-    const SearchSettings& s = search_.settings();
-    const size_t prefixes = search_.prefix_set(*set_).prefixes.size();
-    if (prefixes == 0) return;
-    for (int y = cov_ + 1; y <= cov_ + s.levels * kSplitScaleGuard; ++y) {
+    const SearchSettings& settings = search_.settings();
+    const size_t num_prefixes = search_.prefix_set(*set_).prefixes.size();
+    if (num_prefixes == 0) return;
+    for (int y = cov_ + 1; y <= cov_ + settings.levels * kSplitScaleGuard; ++y) {
         const std::optional<SplitLevel> at = search_.split_level(*set_, y);
         if (!at) continue;
-        if (at->walks * walk_points(*at) > s.split.point_budget) break;
-        if (s.level_search.skip_setup_levels && skips_level(y, *at)) continue;
-        split_setups_.built(walk_split(y, first_prefixes(prefixes)));
+        if (at->walks * estimate_walk_points(*at) > settings.split.point_budget) break;
+        if (settings.level_search.skip_setup_levels && skips_level(y, *at)) continue;
+        search_.walk_split(*set_, y, first_prefixes(num_prefixes));
+        split_setups_.built(at->remainder.sub);
         split_cov_ = y;
         if (search_.split_best()) {
             first_answer_level_ = y;
@@ -174,9 +174,10 @@ void LevelSearchRun::split_set_until_answer() {
 // take longer than its walks and the next level, which holds its elements,
 // stays a factor kSkipHeadroom under the split budget.
 bool LevelSearchRun::skips_level(int y, const SplitLevel& at) const {
-    if (!(split_setups_.seconds(at.remainder.sub) > walk_seconds(walk_points(at)))) return false;
+    if (!(split_setups_.seconds(at.remainder.sub) > walk_seconds(estimate_walk_points(at))))
+        return false;
     const std::optional<SplitLevel> next = search_.split_level(*set_, y + 1);
-    return next && !(next->walks * walk_points(*next) * kSkipHeadroom >
+    return next && !(next->walks * estimate_walk_points(*next) * kSkipHeadroom >
                      search_.settings().split.point_budget);
 }
 
@@ -229,12 +230,11 @@ bool LevelSearchRun::walk_round() {
 // scale whose bound reaches `best`.
 std::optional<ScanCandidate> LevelSearchRun::most_valuable_scan_level(int64_t best) const {
     const SearchSettings& s = search_.settings();
-    const SearchRegion& region = search_.lattice().region();
     std::optional<ScanCandidate> pick;
     for (int a = cov_ + 1;; ++a) {
         const auto [K, sub] = level_at(a, s.levels);
         if (search_.scan_bound(K) >= static_cast<double>(best)) break;
-        const double walk_est = region.estimate_walk_points(K, sub);
+        const double walk_est = estimate_walk_points(a);
         if (walk_est > s.scan.point_budget) break;
         const double seconds =
             GateSet::kDeterminantClasses * (walk_seconds(walk_est) + scan_setups_.seconds(sub));
@@ -253,7 +253,7 @@ std::optional<PrefixCandidate> LevelSearchRun::most_valuable_prefix_walk(size_t 
     for (int y = lo + 1; y <= lo + s.levels * kSplitScaleGuard; ++y) {
         const std::optional<SplitLevel> at = search_.split_level(*set_, y);
         if (!at) continue;
-        const double walk_est = walk_points(*at);
+        const double walk_est = estimate_walk_points(*at);
         if (at->walks * walk_est > s.split.point_budget) break;
         const std::optional<double> bound =
             split_scale_bound(s.gateset, s.price, level_at(y, s.levels).K);
@@ -317,7 +317,8 @@ void LevelSearchRun::walk_batch(const std::vector<PrefixCandidate>& walks) {
     for (const PrefixCandidate& w : walks) by_level[w.level].push_back(w.prefix);
     for (auto& [level, walked] : by_level) {
         std::sort(walked.begin(), walked.end());
-        const int sub = walk_split(level, walked);
+        search_.walk_split(*set_, level, walked);
+        const int sub = search_.split_level(*set_, level)->remainder.sub;
         for (const size_t p : walked) {
             depths_[p] = level;
             prefix_setups_[p].built(sub);

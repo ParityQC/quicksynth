@@ -15,7 +15,6 @@
 #pragma once
 
 #include "quicksynth/enumerate_lattice/search_region.hpp"
-#include "quicksynth/enumerate_lattice/walk.hpp"
 #include "quicksynth/price_candidates/price.hpp"
 #include "quicksynth/data_structures/cyclotomic_matrix.hpp"
 #include "quicksynth/data_structures/gate_set.hpp"
@@ -56,6 +55,12 @@ class Enumerator {
         Unitary target;
         int det_class = 0;
     };
+    // One walk of a batch: its survivors as unpriced elements (matrices()), in walk order and
+    // not yet checked against epsilon, and its leaf count.
+    struct Survivors {
+        std::vector<CyclotomicMatrix> elements;
+        int64_t points = 0;
+    };
 
     // `threads` splits a walk or a batch; survivors do not depend on it.
     Enumerator(double epsilon, GateSet gateset, Price price, int threads, Settings settings);
@@ -76,9 +81,9 @@ class Enumerator {
     Result enumerate(const Unitary& V, int K, int det_class, int sub = 0);
 
     // Walks many targets at scale K, each capped at `walk_budget` leaves (0 = no
-    // cap). Per walk: flat ring-basis survivor rows and leaf count.
-    std::vector<WalkResult> survivors_batch(const std::vector<Problem>& problems, int K,
-                                            int64_t walk_budget, int sub = 0);
+    // cap). Per walk: its survivors and leaf count.
+    std::vector<Survivors> survivors_batch(const std::vector<Problem>& problems, int K,
+                                           int64_t walk_budget, int sub = 0);
 
     // The unpriced elements su2_element(u1, u2, K) Q^det_class (su2.hpp), K the
     // denominator exponent, of the walk's survivors (n power-basis coefficients

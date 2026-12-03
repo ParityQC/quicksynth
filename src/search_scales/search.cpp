@@ -185,7 +185,6 @@ bool Search::walk_split(size_t set, int l, const std::vector<size_t>& prefixes) 
     const PrefixSet& prefix_set = *walked_set.set;
     const std::vector<Enumerator::Problem>& problems = walked_set.problems;
     const SplitLevel at = split_level(set, l).value();
-    const int r = at.remainder.K;
     const size_t det_classes = GateSet::kDeterminantClasses;
     // every prefix: the problems as they are; else a copy of those of `prefixes`
     const bool every = prefixes.size() * det_classes == problems.size();
@@ -193,26 +192,23 @@ bool Search::walk_split(size_t set, int l, const std::vector<size_t>& prefixes) 
         every ? std::vector<Enumerator::Problem>{} : problems_of(problems, prefixes);
     const std::vector<Enumerator::Problem>& to_walk = every ? problems : chosen;
     const double start = steady_seconds();
-    const std::vector<WalkResult> walks = split_lattice_->survivors_batch(
-        to_walk, r, leaf_cap(settings_.split.point_budget, std::max(at.walks, 1.0)),
+    const std::vector<Enumerator::Survivors> walks = split_lattice_->survivors_batch(
+        to_walk, at.remainder.K, leaf_cap(settings_.split.point_budget, std::max(at.walks, 1.0)),
         at.remainder.sub);
     bool found = false;
     for (size_t w = 0; w < walks.size(); ++w) {
         const CyclotomicMatrix& prefix = prefix_set.prefixes[prefixes[w / det_classes]];
-        if (keep_split_hits(prefix, walks[w], r, to_walk[w].det_class)) found = true;
+        if (keep_split_hits(prefix, walks[w].elements)) found = true;
     }
     log_split_walk(prefix_set.scale, at, walks, steady_seconds() - start);
     return found;
 }
 
-bool Search::keep_split_hits(const CyclotomicMatrix& prefix, const WalkResult& walk, int r,
-                             int det_class) {
-    const size_t n = static_cast<size_t>(settings_.gateset.dim());
-    const std::vector<int64_t>& rows = walk.coefficients;
+bool Search::keep_split_hits(const CyclotomicMatrix& prefix,
+                             const std::vector<CyclotomicMatrix>& remainders) {
     bool found = false;
-    for (const CyclotomicMatrix& e :
-         split_lattice_->matrices(rows.data(), rows.size() / n, r, det_class)) {
-        const CyclotomicMatrix composite = compose(prefix, e);
+    for (const CyclotomicMatrix& R : remainders) {
+        const CyclotomicMatrix composite = compose(prefix, R);
         if (chord_distance(matrix_direction(composite), direction_) > settings_.epsilon) continue;
         found = true;
         const Cost cost = pricer_.price(composite);
@@ -223,14 +219,14 @@ bool Search::keep_split_hits(const CyclotomicMatrix& prefix, const WalkResult& w
 }
 
 void Search::log_split_walk(int prefix_scale, const SplitLevel& at,
-                            const std::vector<WalkResult>& walks, double seconds) {
+                            const std::vector<Enumerator::Survivors>& walks, double seconds) {
     SearchLog entry;
     entry.scale = at.remainder.K + prefix_scale;
     entry.sub = at.remainder.sub;
     entry.prefix_scale = prefix_scale;
     entry.seconds = seconds;
     entry.estimated = static_cast<double>(walks.size()) * at.est;  // one walk per problem
-    for (const WalkResult& walk : walks) entry.points += walk.visited;
+    for (const Enumerator::Survivors& walk : walks) entry.points += walk.points;
     entry.best_cost = best_cost();
     log_.push_back(entry);
 }

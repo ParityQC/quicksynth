@@ -238,16 +238,14 @@ TEST_CASE("a transform cache cleared within a batch of finer levels keeps the su
     size_t survivors = 0;
     for (int sub : {3, 1, 2}) {
         INFO("sub ", sub);
-        const std::vector<WalkResult> a = large.survivors_batch(problems, K, 0, sub);
-        const std::vector<WalkResult> b = tiny.survivors_batch(problems, K, 0, sub);
+        const std::vector<Enumerator::Survivors> a = large.survivors_batch(problems, K, 0, sub);
+        const std::vector<Enumerator::Survivors> b = tiny.survivors_batch(problems, K, 0, sub);
         REQUIRE(a.size() == b.size());
         for (size_t i = 0; i < a.size(); ++i) {
-            const size_t n = static_cast<size_t>(GateSet::sqrt_t().dim());
-            std::set<std::vector<int64_t>> rows_a, rows_b;
-            for (size_t at = 0; at < a[i].coefficients.size(); at += n)
-                rows_a.insert({a[i].coefficients.begin() + at, a[i].coefficients.begin() + at + n});
-            for (size_t at = 0; at < b[i].coefficients.size(); at += n)
-                rows_b.insert({b[i].coefficients.begin() + at, b[i].coefficients.begin() + at + n});
+            CHECK(a[i].points == b[i].points);
+            std::set<json> rows_a, rows_b;
+            for (const CyclotomicMatrix& e : a[i].elements) rows_a.insert(row_of(e));
+            for (const CyclotomicMatrix& e : b[i].elements) rows_b.insert(row_of(e));
             CHECK(rows_a == rows_b);
             survivors += rows_a.size();
         }
@@ -283,14 +281,11 @@ TEST_CASE("the batched walk finds the single walk's elements") {
     Enumerator single(1e-3, GateSet::sqrt_t(), {}, 1, {});
     const Enumerator::Result walked = single.enumerate(V, K, det_class);
     Enumerator batched(1e-3, GateSet::sqrt_t(), {}, 1, {});
-    const std::vector<WalkResult> b = batched.survivors_batch({{V, det_class}}, K, 0);
+    const std::vector<Enumerator::Survivors> b = batched.survivors_batch({{V, det_class}}, K, 0);
     REQUIRE(b.size() == 1);
-    CHECK(b[0].visited == walked.points);
-    const size_t n = static_cast<size_t>(GateSet::sqrt_t().dim());
-    const std::vector<CyclotomicMatrix> elements =
-        batched.matrices(b[0].coefficients.data(), b[0].coefficients.size() / n, K, det_class);
+    CHECK(b[0].points == walked.points);
     std::set<json> rows;
-    for (const CyclotomicMatrix& e : elements) rows.insert(row_of(e));
+    for (const CyclotomicMatrix& e : b[0].elements) rows.insert(row_of(e));
     bool exact = false;
     for (const Enumerator::Hit& h : walked.hits) {
         CHECK(rows.count(row_of(h.element)) == 1);
@@ -352,10 +347,10 @@ TEST_CASE("on Clifford+T the walk finds a known element in its determinant class
 
 TEST_CASE("the walk honours its leaf budget") {
     Enumerator enumerator(0.05, GateSet::sqrt_t(), {1, 3}, 1, {});
-    const std::vector<WalkResult> b =
+    const std::vector<Enumerator::Survivors> b =
         enumerator.survivors_batch({{calibration_targets()[37], 0}}, 6, 500);
     REQUIRE(b.size() == 1);
-    CHECK(b[0].visited <= 501);
+    CHECK(b[0].points <= 501);
 }
 
 TEST_CASE("a capped walk on several threads uses its whole budget") {

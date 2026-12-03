@@ -305,8 +305,9 @@ Enumerator::Result Enumerator::enumerate(const Unitary& V, int K, int det_class,
     return out;
 }
 
-std::vector<WalkResult> Enumerator::survivors_batch(const std::vector<Problem>& problems, int K,
-                                                    int64_t walk_budget, int sub) {
+std::vector<Enumerator::Survivors> Enumerator::survivors_batch(const std::vector<Problem>& problems,
+                                                               int K, int64_t walk_budget,
+                                                               int sub) {
     if (problems.empty()) return {};
     const GateSet& gateset = region_.gateset();
     const auto setups = setups_->for_problems(region_, threads_, problems, K, sub);
@@ -317,7 +318,17 @@ std::vector<WalkResult> Enumerator::survivors_batch(const std::vector<Problem>& 
     std::vector<WalkInputs> batch;
     batch.reserve(walks.size());
     for (const Walk& w : walks) batch.push_back(w.inputs());
-    return walk_batch(region_.walk_lattice(embedding), batch, walk_budget, threads_);
+    const std::vector<WalkResult> results =
+        walk_batch(region_.walk_lattice(embedding), batch, walk_budget, threads_);
+    const size_t n = static_cast<size_t>(gateset.dim());
+    std::vector<Survivors> out;
+    out.reserve(results.size());
+    for (size_t w = 0; w < results.size(); ++w) {
+        const std::vector<int64_t>& rows = results[w].coefficients;
+        out.push_back(
+            {matrices(rows.data(), rows.size() / n, K, problems[w].det_class), results[w].visited});
+    }
+    return out;
 }
 
 }  // namespace quicksynth
