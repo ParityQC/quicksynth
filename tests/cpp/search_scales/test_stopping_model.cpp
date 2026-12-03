@@ -83,7 +83,8 @@ TEST_CASE("the model equals the reference on a grid") {
             const int K = g["K"];
             const int64_t b = g["b"];
             CHECK(close(m->saving(K, b), number(g["saving"])));
-            CHECK(m->walk(K, b, rate, sec) == (number(g["one_step"]) > 0));
+            // the one-step test: walk group K+1 where its saving exceeds the rate times its time
+            CHECK((m->saving(K, b) > rate * sec(K + 1)) == (number(g["one_step"]) > 0));
         }
         for (const json& sp : s["split"])
             CHECK(close(m->split_saving(sp["Kc"], phi_of(sp["phi"]), sp["b"], sp["L"]),

@@ -107,7 +107,9 @@ std::vector<Stage> stages(double epsilon, const StageSettings& first) {
     const int base = prefix_scale_for(epsilon, gateset);
     const int top = gateset.step != 1 && base >= 4 ? base + 1 : 4;
     StageSettings later = first;
+    // synthesise runs their scan, then their split: the fixed rule
     later.scan.stopping_rule = StoppingRule::fixed;
+    later.level_search = false;
     later.scan.point_budget = kPointBudget;
     later.max_prefixes = std::nullopt;
     std::vector<Stage> out{{first, "{}"}};

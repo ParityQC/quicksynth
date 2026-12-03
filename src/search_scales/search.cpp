@@ -42,14 +42,6 @@ int64_t transform_cache_for(const PrefixSetList& sets) {
     return std::max<int64_t>(kSplitTransformCache, 4 * total + 1024);
 }
 
-// The cheaper of two answers' costs; none without either.
-std::optional<int64_t> cheaper_cost(const std::optional<Enumerator::Hit>& a,
-                                    const std::optional<Enumerator::Hit>& b) {
-    if (!a) return b ? std::optional<int64_t>(b->cost.value) : std::nullopt;
-    if (!b) return a->cost.value;
-    return std::min(a->cost.value, b->cost.value);
-}
-
 // The problems of `prefixes`, in the layout of Search::remainders: kDeterminantClasses per
 // prefix.
 std::vector<Enumerator::Problem> problems_of(const std::vector<Enumerator::Problem>& problems,
@@ -138,6 +130,19 @@ double Search::scan_bound(int K) const {
     return scan_scale_bound(settings_.gateset, settings_.price, K);
 }
 
+bool Search::stop_scan_at(int K) {
+    const double bound = scan_bound(K);
+    if (scan_.best && bound >= static_cast<double>(scan_.best->cost.value)) {
+        scan_.certified = true;
+        return true;
+    }
+    if (settings_.incumbent && bound >= static_cast<double>(*settings_.incumbent)) {
+        scan_.incumbent_reached = true;
+        return true;
+    }
+    return false;
+}
+
 void Search::conclude_scan() {
     if (!scan_.last_full_scale) return;
     const double bound_next = scan_bound(*scan_.last_full_scale + 1);
@@ -184,14 +189,9 @@ bool Search::walk_split(size_t set, int l, const std::vector<size_t>& prefixes) 
     split_ran_ = true;
     const Remainders& walked_set = remainders(set);
     const PrefixSet& prefix_set = *walked_set.set;
-    const std::vector<Enumerator::Problem>& problems = walked_set.problems;
+    const std::vector<Enumerator::Problem> to_walk = problems_of(walked_set.problems, prefixes);
     const SplitLevel at = split_level(set, l).value();
     const size_t det_classes = GateSet::kDeterminantClasses;
-    // every prefix: the problems as they are; else a copy of those of `prefixes`
-    const bool every = prefixes.size() * det_classes == problems.size();
-    const std::vector<Enumerator::Problem> chosen =
-        every ? std::vector<Enumerator::Problem>{} : problems_of(problems, prefixes);
-    const std::vector<Enumerator::Problem>& to_walk = every ? problems : chosen;
     const double start = steady_seconds();
     const std::vector<Enumerator::Survivors> walks = split_enumerator_->survivors_batch(
         to_walk, at.remainder, leaf_cap(settings_.split.point_budget, std::max(at.walks, 1.0)));
@@ -231,7 +231,14 @@ void Search::log_split_walk(int prefix_scale, const SplitLevel& at,
     log_.push_back(entry);
 }
 
-std::optional<int64_t> Search::best_cost() const { return cheaper_cost(scan_.best, split_best_); }
+bool Search::split_cheaper() const {
+    return split_best_ && (!scan_.best || split_best_->cost.value < scan_.best->cost.value);
+}
+
+std::optional<int64_t> Search::best_cost() const {
+    const std::optional<Enumerator::Hit>& best = split_cheaper() ? split_best_ : scan_.best;
+    return best ? std::optional<int64_t>(best->cost.value) : std::nullopt;
+}
 
 SearchResult Search::result() {
     conclude_scan();
@@ -249,7 +256,7 @@ SearchResult Search::result() {
     if (scan_.best) summary.scan_cost = scan_.best->cost.value;
     summary.scan_certified = scan_.certified;
     summary.split_ran = split_ran_;
-    if (split_best_ && (!out.best || split_best_->cost.value < out.best->cost.value)) {
+    if (split_cheaper()) {
         out.best = split_best_;
         summary.source = Source::split;
     }
@@ -264,7 +271,7 @@ std::vector<size_t> first_prefixes(size_t n) {
 }
 
 void scan(Search& search) {
-    if (search.model())
+    if (search.settings().rule == SearchRule::model)
         scan_model(search);
     else
         scan_fixed(search);
@@ -274,13 +281,13 @@ bool split_wanted(const Search& search) {
     const SearchSettings& s = search.settings();
     const ScanState& scanned = search.scan();
     if (scanned.certified || scanned.incumbent_reached) return false;
-    return search.model() || !scanned.best || s.epsilon < s.split.below;
+    return s.rule == SearchRule::model || !scanned.best || s.epsilon < s.split.below;
 }
 
 void split(Search& search) {
     search.start_split();
     const SearchSettings& s = search.settings();
-    if (search.model())
+    if (s.rule == SearchRule::model)
         split_model(search, s.epsilon < s.split.below);
     else
         split_fixed(search);

@@ -38,7 +38,6 @@
 
 #include <array>
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <vector>
 
@@ -70,12 +69,9 @@ class StoppingModel {
     // 3-sphere).
     double mu() const { return mu_; }
 
-    // S_1(K, best); 0 past the last group.
+    // S_1(K, best), the expected saving of walking group K+1 from (K, best); 0 past the last
+    // group.
     double saving(int K, int64_t best) const;
-
-    // Whether to walk group K+1 from (K, best): S_1(K, best) > rate seconds(K + 1).
-    // `seconds(g)` is scale g's time, infinite over the point budget.
-    bool walk(int K, int64_t best, double rate, const std::function<double(int)>& seconds) const;
 
     // Expected saving of composite scale Kc with coverage `phi`, over scales
     // past `last_full`.

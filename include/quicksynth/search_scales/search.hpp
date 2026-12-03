@@ -147,9 +147,9 @@ class Search {
     // Lower bound on the cost of scale K and deeper: the model rule's integer bound, else
     // the fixed one (scale_bound.hpp).
     double scan_bound(int K) const;
-    // Records why the scan stopped.
-    void certify_scan() { scan_.certified = true; }
-    void reach_incumbent() { scan_.incumbent_reached = true; }
+    // Stops the scan before scale K where its bound reaches the best cost (certified) or the
+    // incumbent (incumbent_reached); returns whether it did.
+    bool stop_scan_at(int K);
     // The lower bound and certificate from the last full scale; repeatable.
     void conclude_scan();
 
@@ -163,7 +163,7 @@ class Search {
     const PrefixSet& prefix_set(size_t set) const { return *settings_.split.sets[set]; }
     // Composite level l of a set; none below its prefix scale.
     std::optional<SplitLevel> split_level(size_t set, int l) const;
-    // Walks composite level l of a set on `prefixes` (ascending indices into it), each walk
+    // Walks composite level l of a set on `prefixes` (indices into it), each walk
     // capped at its share of the point budget over every prefix. Returns whether it found an
     // element within epsilon.
     bool walk_split(size_t set, int l, const std::vector<size_t>& prefixes);
@@ -182,6 +182,8 @@ class Search {
     };
     // Built on the set's first walk.
     const Remainders& remainders(size_t set);
+    // Whether the split's answer is the cheaper one; the scan's wins a tie.
+    bool split_cheaper() const;
     // Keeps prefix R for each survivor R of a remainder walk within epsilon of V, the cheapest
     // as split_best_. Returns whether any was within epsilon.
     bool keep_split_hits(const CyclotomicMatrix& prefix,
@@ -210,13 +212,14 @@ class Search {
 // Indices 0..n-1: the n cheapest prefixes of a set.
 std::vector<size_t> first_prefixes(size_t n);
 
-// The scan of a search's rule: the model rule's, or the fixed rule's.
+// The scan of the model rule, else of the fixed rule. The level search runs only whole
+// (run_search).
 void scan(Search& search);
 // Whether the split runs after the scan: unless the scan settled the answer, certified,
 // stopped by the incumbent (every deeper scale costs at least the incumbent), or, under the
 // fixed rule, answered at or above split.below.
 bool split_wanted(const Search& search);
-// The split of a search's rule: the model rule's, or the fixed rule's.
+// The split of the model rule, else of the fixed rule.
 void split(Search& search);
 // One stage: the level search, or the scan and then, unless it settled the answer, the split.
 SearchResult run_search(const SearchSettings& settings, const Unitary& V,

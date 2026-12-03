@@ -175,7 +175,7 @@ struct Stage {
 //    the low scales hold no answer.
 // 3. Default prefix scale, split budget 3e9, scan budget 1e9. Clifford+T below
 //    kDeeperEpsilon: prefix scale 8 (98304 cosets), split budget kDeeperLastBudget.
-// Stages 2+ use the fixed stopping rule, the default point budget and no prefix cap.
+// Stages 2+ use the fixed rule (no level search), the default point budget and no prefix cap.
 std::vector<Stage> stages(double epsilon, const StageSettings& first);
 
 }  // namespace quicksynth

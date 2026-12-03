@@ -106,11 +106,6 @@ double StoppingModel::saving(int K, int64_t best) const {
     return expected_saving_[static_cast<size_t>(j)][static_cast<size_t>(clamp(best))];
 }
 
-bool StoppingModel::walk(int K, int64_t best, double rate,
-                         const std::function<double(int)>& seconds) const {
-    return saving(K, best) > rate * seconds(K + 1);
-}
-
 double StoppingModel::split_intensity(int Kc, const std::array<double, 3>& phi, size_t c,
                                       int last_full) const {
     double lambda = 0.0;
