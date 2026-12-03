@@ -171,7 +171,7 @@ const Search::Remainders& Search::remainders(size_t set) {
     problems.reserve(copy->prefixes.size() * det_classes);
     // one problem per prefix and determinant class, targeting P^-1 V
     for (size_t p = 0; p < copy->prefixes.size(); ++p) {
-        const Unitary rotated = matmul(copy->inverses[p], V_);
+        const Unitary rotated = matmul(copy->prefixes[p].inverse, V_);
         for (size_t det_class = 0; det_class < det_classes; ++det_class)
             problems.push_back({rotated, static_cast<int>(det_class)});
     }
@@ -197,7 +197,7 @@ bool Search::walk_split(size_t set, int l, const std::vector<size_t>& prefixes) 
         to_walk, at.remainder, leaf_cap(settings_.split.point_budget, std::max(at.walks, 1.0)));
     bool found = false;
     for (size_t w = 0; w < walks.size(); ++w) {
-        const CyclotomicMatrix& prefix = prefix_set.prefixes[prefixes[w / det_classes]];
+        const CyclotomicMatrix& prefix = prefix_set.prefixes[prefixes[w / det_classes]].element;
         if (keep_split_hits(prefix, walks[w].elements)) found = true;
     }
     log_split_walk(prefix_set.scale, at, walks, steady_seconds() - start);

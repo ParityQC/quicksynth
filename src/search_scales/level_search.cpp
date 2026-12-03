@@ -58,10 +58,9 @@ struct ScanCandidate {
     int level;
     double value;
 };
-// One prefix's: its walk from its depth to composite level `level`.
+// One prefix's: its walk from its last level, and the walk's seconds.
 struct PrefixCandidate {
-    size_t prefix;
-    int level;
+    PrefixWalk walk;
     double seconds, value;
 };
 // The split's: prefix walks priced together, none where no prefix walk is worth its time.
@@ -292,9 +291,9 @@ std::optional<PrefixCandidate> LevelSearchRun::most_valuable_prefix_walk(size_t 
         if (bound && *bound >= static_cast<double>(best)) break;
         const double seconds = GateSet::kDeterminantClasses *
                                (walk_seconds(walk_est) + prefix.setup_seconds(at->remainder.sub));
-        const double value =
-            gain_->split(cov, {{p, prefix.level, y}}, best) - rates_.split * seconds;
-        if (value > (pick ? pick->value : 0.0)) pick = PrefixCandidate{p, y, seconds, value};
+        const PrefixWalk walk{p, prefix.level, y};
+        const double value = gain_->split(cov, {walk}, best) - rates_.split * seconds;
+        if (value > (pick ? pick->value : 0.0)) pick = PrefixCandidate{walk, seconds, value};
     }
     return pick;
 }
@@ -309,8 +308,10 @@ std::vector<PrefixCandidate> LevelSearchRun::prefix_walks(int64_t best) const {
         const auto key = std::make_tuple(gain_->prefix_class(p), prefix.level, prefix.finest_sub);
         auto it = priced.find(key);
         if (it == priced.end()) it = priced.emplace(key, most_valuable_prefix_walk(p, best)).first;
-        if (it->second)
-            walks.push_back({p, it->second->level, it->second->seconds, it->second->value});
+        if (!it->second) continue;
+        PrefixCandidate candidate = *it->second;  // priced on the first prefix alike
+        candidate.walk.prefix = p;
+        walks.push_back(candidate);
     }
     return walks;
 }
@@ -336,9 +337,9 @@ Batch LevelSearchRun::most_valuable_batch(int64_t best) const {
 double LevelSearchRun::batch_value(const std::vector<PrefixCandidate>& walks, int64_t best) const {
     std::vector<PrefixWalk> priced;
     double seconds = 0.0;
-    for (const PrefixCandidate& w : walks) {
-        priced.push_back({w.prefix, split_->prefixes[w.prefix].level, w.level});
-        seconds += w.seconds;
+    for (const PrefixCandidate& c : walks) {
+        priced.push_back(c.walk);
+        seconds += c.seconds;
     }
     return gain_->split(scan_.level, priced, best) - rates_.split * seconds;
 }
@@ -346,7 +347,7 @@ double LevelSearchRun::batch_value(const std::vector<PrefixCandidate>& walks, in
 // Walks the batch level by level, each level's prefixes in ascending order.
 void LevelSearchRun::walk_batch(const std::vector<PrefixCandidate>& walks) {
     std::map<int, std::vector<size_t>> by_level;
-    for (const PrefixCandidate& w : walks) by_level[w.level].push_back(w.prefix);
+    for (const PrefixCandidate& c : walks) by_level[c.walk.to].push_back(c.walk.prefix);
     for (auto& [level, walked] : by_level) {
         std::sort(walked.begin(), walked.end());
         walk_prefixes(level, walked);

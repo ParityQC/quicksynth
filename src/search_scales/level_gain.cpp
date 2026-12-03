@@ -77,7 +77,8 @@ CensusGain::CensusGain(const GateSet& gateset, const Price& price, double epsilo
     const bool sqrt_t = gateset.step == 1;
     offset_ = (sqrt_t ? 4 : 2) * split->scale;
     std::map<std::tuple<int64_t, int, bool, bool>, int> shapes;
-    for (const PrefixForm& f : split->forms) {
+    for (const auto& prefix : split->prefixes) {
+        const PrefixForm& f = prefix.form;
         const auto weight = [&](int type) { return syllable_exponent(sqrt_t, type); };
         const int shift =
             f.n_t * weight(0) + f.n_q * weight(1) - (f.bare_first ? weight(*f.bare_first) : 0);

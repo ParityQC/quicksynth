@@ -24,27 +24,25 @@ namespace {
 
 using BallPosition = std::pair<int, int>;  // (cost, index) in the cost ball
 
-PrefixSet prefix_set(const CostBall& ball, int scale, std::vector<CyclotomicMatrix> prefixes,
+PrefixSet prefix_set(const CostBall& ball, int scale, const std::vector<CyclotomicMatrix>& elements,
                      const std::vector<BallPosition>& positions) {
     PrefixSet set;
     set.scale = scale;
-    set.prefixes = std::move(prefixes);
-    for (const CyclotomicMatrix& p : set.prefixes)
-        set.inverses.push_back(dagger(matrix_unitary(p)));
+    for (const CyclotomicMatrix& e : elements)
+        set.prefixes.push_back({e, dagger(matrix_unitary(e)), PrefixForm{}});
     std::map<BallPosition, size_t> index;
     for (size_t i = 0; i < positions.size(); ++i) index[positions[i]] = i;
-    set.forms.resize(positions.size());
     for (size_t i = 0; i < positions.size(); ++i) {
         const auto [cost, at] = positions[i];
         const std::vector<CostBall::Syllable> syllables = ball.syllables(cost, at);
-        PrefixForm& form = set.forms[i];
+        PrefixForm& form = set.prefixes[i].form;
         form.cost = cost;
         for (const CostBall::Syllable& s : syllables) ++(s.type == 0 ? form.n_t : form.n_q);
         if (!syllables.empty() && syllables.front().bare) form.bare_first = syllables.front().type;
         const std::optional<BallPosition> parent = ball.parent(cost, at);
         if (parent && index.count(*parent))
-            set.forms[index.at(*parent)].extended[static_cast<size_t>(syllables.back().type)] =
-                true;
+            set.prefixes[index.at(*parent)]
+                .form.extended[static_cast<size_t>(syllables.back().type)] = true;
     }
     return set;
 }
@@ -91,7 +89,7 @@ std::vector<PrefixSet> collect_prefixes(const CostBall& ball, const std::vector<
             prefixes.resize(static_cast<size_t>(*cap));
             at.resize(static_cast<size_t>(*cap));
         }
-        out.push_back(prefix_set(ball, scale, std::move(prefixes), at));
+        out.push_back(prefix_set(ball, scale, prefixes, at));
     }
     return out;
 }

@@ -33,13 +33,17 @@ struct PrefixForm {
     std::array<bool, 2> extended{};
 };
 
-// Prefixes of one denominator scale, their inverses P^dagger and their normal
-// forms, cheapest first.
+// A prefix P of the split: the element, P^dagger and its normal form.
+struct Prefix {
+    CyclotomicMatrix element;
+    Unitary inverse{};
+    PrefixForm form;
+};
+
+// The prefixes of one denominator scale, cheapest first.
 struct PrefixSet {
     int scale = 0;
-    std::vector<CyclotomicMatrix> prefixes;
-    std::vector<Unitary> inverses;
-    std::vector<PrefixForm> forms;
+    std::vector<Prefix> prefixes;
 };
 
 // Returns k, k - 1, ..., 1. Shallower scales are fallbacks for targets with no
