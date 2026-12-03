@@ -254,6 +254,7 @@ std::optional<PrefixCandidate> LevelSearchRun::most_valuable_prefix_walk(size_t 
         if (!at) continue;
         const double walk_est = estimate_walk_points(*at);
         if (at->walks * walk_est > s.split.point_budget) break;
+        // nullptr for Clifford + sqrtT
         const std::optional<double> bound =
             split_scale_bound(s.gateset, s.price, level_at(y, s.levels).K);
         if (bound && *bound >= static_cast<double>(best)) break;
