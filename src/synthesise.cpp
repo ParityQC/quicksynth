@@ -340,7 +340,7 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
         throw std::invalid_argument(
             "t_cost exceeds two sqrt(T) gates, so T is never used; set t_cost <= 2 * q_cost");
     const double target = epsilon - kEpsilonMargin;
-    // targets outside the model use the fixed stopping rule in every stage
+    // targets with a Clifford symmetry run stage 1 under the fixed rule (stopping_fallback)
     const bool fallback = s.stopping_rule == StoppingRule::model && stopping_fallback(U);
     const std::vector<Stage> all = stages(epsilon, first_stage(epsilon, fallback));
     const size_t n = all.size();

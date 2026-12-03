@@ -294,9 +294,10 @@ stage 2 on. A running stage always finishes.
 
 The stopping rule decides how far past its first answer a search walks. Stage 1
 runs the configured rule (`"fixed"` by default), and later stages the fixed
-rule. Stage 1 also falls back to the fixed rule where the model rule has no
-model: for a price with too many cost levels and for a target with a Clifford
-symmetry (`stopping_fallback`).
+rule. Stage 1 also falls back to the fixed rule for a price with too many cost
+levels for a model, and for a target with a Clifford symmetry
+(`stopping_fallback`). On Clifford+√T the latter then runs the level search,
+which at default settings matches the model rule's cost there in less time.
 
 On whole scales the fixed rule walks a further scale while `kScaleSaving` times
 the best cost exceeds `rate` times the scale's predicted time at
