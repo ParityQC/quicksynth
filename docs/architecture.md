@@ -87,9 +87,9 @@ synthesise, on Clifford+sqrt(T): the Clifford+T          synthesise.cpp
   remainders reuse its cached set-up.
 - The scan starts at the first scale that can hold an element within ε and
   walks on while the [stopping rule](#stopping-rule) allows. No element of scale
-  K or deeper costs less than t (2K - 3) on Clifford+T, or min(t/2, q/3) (4K - 7)
-  on Clifford+√T (`scale_bound.hpp`). Once that bound reaches the best cost, the
-  scan stops, and its answer is optimal.
+  K or deeper costs less than t (2K - 3) on Clifford+T, or on Clifford+√T the
+  least t n_T + q n_Q with 2 n_T + 3 n_Q >= 4K - 7 (`scale_bound.hpp`). Once that
+  bound reaches the best cost, the scan stops, and its answer is optimal.
 - The split factors an element of scale K as P R, with P of scale k, R of scale
   K - k and d(R, P^-1 V) = d(U, V). For the cheapest prefixes P it runs the
   enumerator at scale K - k around P^-1 V. It is a heuristic, since an element

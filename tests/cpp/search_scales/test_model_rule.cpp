@@ -66,14 +66,15 @@ Search search_of(const GateSet& g, const Price& price, StoppingRule stopping_rul
 
 }  // namespace
 
-TEST_CASE("the integer bound is never weaker than the fixed one") {
+TEST_CASE("the fixed and the model rule scan to the integer bound") {
     for (const Price& price : {Price{1, 1}, Price{1, 3}, Price{2, 3}, Price{2, 5}, Price{1, 2}}) {
         const Search fixed = search_of(GateSet::sqrt_t(), price, StoppingRule::fixed);
         const Search model = search_of(GateSet::sqrt_t(), price, StoppingRule::model);
         for (int K = 2; K < 30; ++K) {
-            CHECK(model.scan_bound(K) >= fixed.scan_bound(K));
-            CHECK(model.scan_bound(K) ==
-                  static_cast<double>(integer_scale_bound(GateSet::sqrt_t(), price, K)));
+            const double c_int =
+                static_cast<double>(integer_scale_bound(GateSet::sqrt_t(), price, K));
+            CHECK(fixed.scan_bound(K) == c_int);
+            CHECK(model.scan_bound(K) == c_int);
         }
     }
 }

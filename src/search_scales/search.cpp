@@ -125,9 +125,7 @@ void Search::walk_scan(int l) {
 }
 
 double Search::scan_bound(int K) const {
-    if (model_)
-        return static_cast<double>(integer_scale_bound(settings_.gateset, settings_.price, K));
-    return scan_scale_bound(settings_.gateset, settings_.price, K);
+    return static_cast<double>(integer_scale_bound(settings_.gateset, settings_.price, K));
 }
 
 bool Search::stop_scan_at(int K) {

@@ -14,13 +14,6 @@
 
 namespace quicksynth {
 
-double scan_scale_bound(const GateSet& gateset, const Price& price, int K) {
-    const double t = static_cast<double>(price.t);
-    const double q = static_cast<double>(price.q);
-    if (gateset.step != 1) return t * std::max(0, 2 * K - 3);
-    return std::min(t / 2, q / 3) * (4 * K - 7);
-}
-
 std::optional<double> split_scale_bound(const GateSet& gateset, const Price& price, int K) {
     if (gateset.step == 1) return std::nullopt;
     return static_cast<double>(price.t) * std::max(0, 2 * K - 3);

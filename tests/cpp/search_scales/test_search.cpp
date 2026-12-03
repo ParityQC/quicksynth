@@ -185,8 +185,9 @@ TEST_CASE("prefix sets given after the scan split as those given at the start") 
 }
 
 TEST_CASE("the scale bound follows the price") {
+    // scale 10: the least t n_T + q n_Q with 2 n_T + 3 n_Q >= 33
     for (const auto& [price, bound] :
-         std::vector<std::pair<Price, double>>{{{2, 3}, 33}, {{1, 3}, 16.5}, {{1, 1}, 11}}) {
+         std::vector<std::pair<Price, double>>{{{2, 3}, 33}, {{1, 3}, 17}, {{1, 1}, 11}}) {
         StageSettings s = stage_of(GateSet::sqrt_t(), price);
         s.scan.rate = std::nullopt;
         CHECK(Search(stage_search(s, 1e-3, nullptr), calibration_targets()[0]).scan_bound(10) ==
