@@ -95,19 +95,18 @@ std::vector<int8_t> CostBall::chain(int cost, int index) const {
     return chain;
 }
 
-M2 CostBall::numerator(int cost, int index, int& k) const {
+CyclotomicMatrix CostBall::element(int cost, int index) const {
     const std::vector<int8_t> path = chain(cost, index);
-    M2 m{};
-    m[0][0][0] = 1;
-    m[1][1][0] = 1;
-    k = 0;
+    CyclotomicMatrix e;
+    e.matrix[0][0][0] = 1;
+    e.matrix[1][1][0] = 1;
     for (auto it = path.rbegin(); it != path.rend(); ++it) {
         const SyllableGenerator& g = generators_[*it];
-        m = matrix_mul(m, g.matrix);
-        k += g.sqrt2_exponent;
-        reduce_sqrt2(m, k);
+        e.matrix = matrix_mul(e.matrix, g.matrix);
+        e.denominator_exponent += g.sqrt2_exponent;
+        reduce_sqrt2(e.matrix, e.denominator_exponent);
     }
-    return m;
+    return e;
 }
 
 const PrefixSetList& CostBall::prefix_sets(const std::vector<int>& scales,
@@ -150,7 +149,7 @@ std::vector<CostBall::Syllable> CostBall::syllables(int cost, int index) const {
     return out;
 }
 
-std::optional<std::pair<int, int>> CostBall::parent(int cost, int index) const {
+std::optional<BallPosition> CostBall::parent(int cost, int index) const {
     const Level& l = levels_.at(cost);
     const int g = l.generator[index];
     if (g < 0) return std::nullopt;
@@ -173,13 +172,12 @@ void CostBall::grow(int c) {
         const Level& parent = levels_[pc];
         for (size_t pi = 0; pi < parent.size(); ++pi) {
             const bool root = parent.generator[pi] < 0;
-            int k0;
-            const M2 base = numerator(pc, static_cast<int>(pi), k0);
+            const CyclotomicMatrix base = element(pc, static_cast<int>(pi));
             for (size_t gi = 0; gi < generators_.size(); ++gi) {
                 const SyllableGenerator& g = generators_[gi];
                 if (g.weight != w || (!root && connector_in_K_[gi])) continue;
-                M2 m = matrix_mul(base, g.matrix);
-                int k = k0 + g.sqrt2_exponent;
+                M2 m = matrix_mul(base.matrix, g.matrix);
+                int k = base.denominator_exponent + g.sqrt2_exponent;
                 reduce_sqrt2(m, k);
                 level.parent_index.push_back(static_cast<int32_t>(pi));
                 level.generator.push_back(static_cast<int8_t>(gi));

@@ -42,7 +42,11 @@ struct Prefix {
 
 // The prefixes of one denominator scale, cheapest first.
 struct PrefixSet {
-    int scale = 0;
+    // The cosets of `ball` at `positions`, cheapest first. Throws std::logic_error unless
+    // each is of denominator scale `scale`.
+    PrefixSet(const CostBall& ball, int scale, const std::vector<BallPosition>& positions);
+
+    int scale;
     std::vector<Prefix> prefixes;
 };
 

@@ -55,6 +55,9 @@ struct Level {
 struct PrefixSet;  // prefix_sets.hpp
 using PrefixSetList = std::vector<std::shared_ptr<const PrefixSet>>;
 
+// A coset's place in the ball: its cost and its index in that cost's level.
+using BallPosition = std::pair<int, int>;
+
 // Returns the syllables C T (weight price.t) and C Q, C X Q (weight price.q),
 // C over kConnectors in order; Level::generator indexes this list.
 // use_q = false omits the Q syllables.
@@ -87,8 +90,9 @@ class CostBall {
     std::vector<Syllable> syllables(int cost, int index) const;
     // A coset's parent (cost, index), its normal form less the last syllable; none
     // for the root.
-    std::optional<std::pair<int, int>> parent(int cost, int index) const;
-    M2 numerator(int cost, int index, int& k) const;
+    std::optional<BallPosition> parent(int cost, int index) const;
+    // A coset's element: its normal form multiplied out, sqrt2 powers reduced.
+    CyclotomicMatrix element(int cost, int index) const;
     // Number of cosets of denominator scale k, over all levels.
     int64_t scale_count(int k) const;
 
