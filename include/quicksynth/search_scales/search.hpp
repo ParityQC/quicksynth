@@ -75,7 +75,7 @@ struct SearchSettings {
     struct Split {
         // the prefix sets: tried in order by the fixed rule and the level search, chosen
         // by value by the model rule; none: no split
-        PrefixSets sets;
+        PrefixSetList sets;
         double point_budget = kSplitPointBudget;
         // the fixed rule's rate rule, magic states per predicted second; none: off
         std::optional<double> rate;
@@ -156,7 +156,7 @@ class Search {
     // --- the split
     // Gives the split its prefix sets where the settings left them out, so that the scan
     // can run first and the prefix ball be built only for a split (split_wanted).
-    void set_prefix_sets(PrefixSets sets);
+    void set_prefix_sets(PrefixSetList sets);
     // Records that the split ran, though it may walk nothing.
     void start_split() { split_ran_ = true; }
     size_t prefix_sets() const { return settings_.split.sets.size(); }

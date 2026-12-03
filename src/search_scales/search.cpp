@@ -34,7 +34,7 @@ int64_t leaf_cap(double points, double walks) {
 }
 
 // Transform-cache size of the split: 4 set-ups per prefix of each distinct scale.
-int64_t transform_cache_for(const PrefixSets& sets) {
+int64_t transform_cache_for(const PrefixSetList& sets) {
     std::map<int, int64_t> sizes;  // per distinct scale
     for (const auto& s : sets) sizes[s->scale] = static_cast<int64_t>(s->prefixes.size());
     int64_t total = 0;
@@ -80,7 +80,7 @@ Search::Search(SearchSettings settings, const Unitary& V, ScanProgress progress)
     prepare_split();
 }
 
-void Search::set_prefix_sets(PrefixSets sets) {
+void Search::set_prefix_sets(PrefixSetList sets) {
     settings_.split.sets = std::move(sets);
     prepare_split();
 }

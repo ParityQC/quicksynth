@@ -45,14 +45,14 @@ bool model_rule(const StageSettings& stage, double epsilon) {
 
 }  // namespace
 
-PrefixSets stage_prefix_sets(const StageSettings& stage, double epsilon, const CostBall& ball,
-                             const CostBall* stopping_ball) {
+PrefixSetList stage_prefix_sets(const StageSettings& stage, double epsilon, const CostBall& ball,
+                                const CostBall* stopping_ball) {
     const int prefix_scale =
         stage.prefix_scale ? *stage.prefix_scale : prefix_scale_for(epsilon, stage.gateset);
-    PrefixSets sets = ball.prefix_sets(split_scales(stage, prefix_scale), stage.max_prefixes);
+    PrefixSetList sets = ball.prefix_sets(split_scales(stage, prefix_scale), stage.max_prefixes);
     const std::vector<int> more = stopping_extra_scales(prefix_scale);
     if (model_rule(stage, epsilon) && !more.empty()) {
-        const PrefixSets& extra =
+        const PrefixSetList& extra =
             (stopping_ball ? *stopping_ball : ball).prefix_sets(more, stage.max_prefixes);
         sets.insert(sets.end(), extra.begin(), extra.end());
     }

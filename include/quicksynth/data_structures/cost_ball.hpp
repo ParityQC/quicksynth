@@ -53,7 +53,7 @@ struct Level {
 };
 
 struct PrefixSet;  // prefix_sets.hpp
-using PrefixSets = std::vector<std::shared_ptr<const PrefixSet>>;
+using PrefixSetList = std::vector<std::shared_ptr<const PrefixSet>>;
 
 // Returns the syllables C T (weight price.t) and C Q, C X Q (weight price.q),
 // C over kConnectors in order; Level::generator indexes this list.
@@ -68,7 +68,8 @@ class CostBall {
 
     // Cached collect_prefixes (prefix_sets.hpp) for the current radius.
     // Thread-safe.
-    const PrefixSets& prefix_sets(const std::vector<int>& scales, std::optional<int64_t> cap) const;
+    const PrefixSetList& prefix_sets(const std::vector<int>& scales,
+                                     std::optional<int64_t> cap) const;
     // Grows the ball to `radius`, polling the interrupt check before each level.
     void build(int radius);
     int radius() const { return radius_; }
@@ -102,7 +103,7 @@ class CostBall {
     std::vector<Level> levels_;
     int radius_ = -1;
     mutable std::mutex prefix_mutex_;
-    mutable std::map<std::tuple<int, std::vector<int>, std::optional<int64_t>>, PrefixSets>
+    mutable std::map<std::tuple<int, std::vector<int>, std::optional<int64_t>>, PrefixSetList>
         prefix_cache_;
 };
 

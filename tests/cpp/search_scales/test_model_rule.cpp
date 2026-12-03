@@ -201,7 +201,7 @@ TEST_CASE("a model split finds nothing cheaper than complete enumeration of its 
                 for (int det_class : {0, 1})
                     for (const Enumerator::Hit& h : enumerator.enumerate(V, {K, 0}, det_class).hits)
                         if (!complete || h.cost.value < complete->cost.value) complete = h;
-            const PrefixSets sets = ball.prefix_sets({2}, std::nullopt);
+            const PrefixSetList sets = ball.prefix_sets({2}, std::nullopt);
             REQUIRE(sets[0]->prefixes.size() == 240);
             const double walks = 2.0 * 240;
             SearchSettings s;

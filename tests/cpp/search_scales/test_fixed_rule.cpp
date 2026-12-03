@@ -131,7 +131,7 @@ StageSettings fixed_scales(int scales) {
 
 // The split alone on `sets`, `levels` composite scales from its first hit.
 SearchSettings split_on(double epsilon, const GateSet& gateset, const Price& price,
-                        const PrefixSets& sets, int levels) {
+                        const PrefixSetList& sets, int levels) {
     SearchSettings s;
     s.epsilon = epsilon;
     s.gateset = gateset;
@@ -152,7 +152,7 @@ void replay_split(const std::string& ring, int64_t t, int64_t q, int prefix_scal
         const json& want = record.want;
         const Unitary& V = record.V;
         INFO(run.dump());
-        const PrefixSets& sets = ball->prefix_sets(prefix_scales(prefix_scale), 600);
+        const PrefixSetList& sets = ball->prefix_sets(prefix_scales(prefix_scale), 600);
         const SearchResult r = split_alone(
             split_on(number(run["epsilon"]), run_gateset(run), run_price(run), sets, 3), V);
         CHECK(best_cost(r.best) == optional_of(want["best_cost"]));

@@ -48,7 +48,7 @@ TEST_CASE("the prefix sets are the reference's capped and uncapped") {
         const std::vector<int> scales = p["scales"];
         const std::optional<int64_t> cap = optional_of(p["cap"]);
         const std::vector<PrefixSet> sets = collect_prefixes(*ball, scales, cap);
-        const PrefixSets& kept = ball->prefix_sets(scales, cap);
+        const PrefixSetList& kept = ball->prefix_sets(scales, cap);
         const Pricer pricer =
             Pricer::for_gateset(p["use_q"] ? GateSet::sqrt_t() : GateSet::clifford_t(), {1, 3});
         REQUIRE(sets.size() == p["sets"].size());

@@ -110,8 +110,8 @@ M2 CostBall::numerator(int cost, int index, int& k) const {
     return m;
 }
 
-const PrefixSets& CostBall::prefix_sets(const std::vector<int>& scales,
-                                        std::optional<int64_t> cap) const {
+const PrefixSetList& CostBall::prefix_sets(const std::vector<int>& scales,
+                                           std::optional<int64_t> cap) const {
     const auto key = std::make_tuple(radius_, scales, cap);
     {
         std::lock_guard<std::mutex> lock(prefix_mutex_);
@@ -120,7 +120,7 @@ const PrefixSets& CostBall::prefix_sets(const std::vector<int>& scales,
     }
     // Collect unlocked: the interrupt hook takes the GIL, and a GIL holder may
     // be waiting for this lock.
-    PrefixSets sets;
+    PrefixSetList sets;
     for (PrefixSet& s : collect_prefixes(*this, scales, cap))
         sets.push_back(std::make_shared<const PrefixSet>(std::move(s)));
     std::lock_guard<std::mutex> lock(prefix_mutex_);

@@ -278,12 +278,12 @@ TEST_CASE("every set the model split is given has a measured coverage") {
             INFO(c.gateset.name(), " ", c.price.t, ",", c.price.q, " ", eps);
             const int scale = prefix_scale_for(eps, c.gateset);
             const int radius = split_radius(c.price, c.gateset, eps, scale);
-            PrefixSets sets =
+            PrefixSetList sets =
                 prefix_ball(c.price, use_q, radius)->prefix_sets(prefix_scales(scale), 600);
             const std::vector<int> more = stopping_extra_scales(scale);
             if (!more.empty()) {
                 const int r = prefix_radius(c.price, use_q, more.back());
-                const PrefixSets extra = prefix_ball(c.price, use_q, r)->prefix_sets(more, 600);
+                const PrefixSetList extra = prefix_ball(c.price, use_q, r)->prefix_sets(more, 600);
                 sets.insert(sets.end(), extra.begin(), extra.end());
             }
             std::set<int> seen;
