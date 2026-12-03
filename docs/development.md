@@ -227,8 +227,8 @@ the prefix sets and `synthesise` end to end.
 `golden_window.json` holds the model stopping rule's values from a reference
 implementation, from the census to the one-step test on a grid of states. Its
 dynamic-programme values (`dp`) are no longer checked: the core dropped the
-programme, which never changed a decision. Nothing in it is timed. `tests/cpp/search_scales/test_stopping_model.cpp`
-compares the core with it. `make_window.py` rewrites it from the reference
+programme, which never changed a decision. Nothing in it is timed. `tests/cpp/search_scales/test_census.cpp` and
+`test_stopping_model.cpp` compare the core with it. `make_window.py` rewrites it from the reference
 scripts, which are not in this repository:
 
 ```bash

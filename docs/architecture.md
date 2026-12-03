@@ -133,7 +133,7 @@ include/quicksynth/, src/
                                            the cyclotomic polynomial mod p
   search_scales/                        4. which scales to search
     search  fixed_rule  model_rule  level_search
-    stopping_model  level_gain  time_model  scale_bound
+    census  stopping_model  level_gain  time_model  scale_bound
   enumerate_lattice/                    5. every element of one scale within
     enumerator  search_region  lll         epsilon
     setup  walk

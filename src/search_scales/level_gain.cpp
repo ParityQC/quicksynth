@@ -9,6 +9,7 @@
 
 #include "quicksynth/search_scales/level_gain.hpp"
 
+#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/search_scales/stopping_model.hpp"
 #include "quicksynth/support/lru.hpp"
 
