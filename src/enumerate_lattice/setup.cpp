@@ -366,7 +366,8 @@ const std::vector<double>& SetupCache::embedding(const GateSet& gateset, int den
 
 std::vector<std::shared_ptr<const Setup>> SetupCache::for_problems(
     const SearchRegion& region, int threads, const std::vector<Enumerator::Problem>& problems,
-    int denominator_exponent, int sub) {
+    const LatticeLevel& level) {
+    const int denominator_exponent = level.K, sub = level.sub;
     // Plan: each problem's set-up is stored, built for an earlier problem of
     // this batch, or built for this one.
     const size_t problem_count = problems.size();
@@ -388,7 +389,7 @@ std::vector<std::shared_ptr<const Setup>> SetupCache::for_problems(
     }
     // Compute, then commit.
     const std::vector<std::shared_ptr<const Setup>> built =
-        this->build(region, threads, to_build, denominator_exponent, sub);
+        this->build(region, threads, to_build, level);
     batch.commit([&](const Key& key) { return built[built_at.at(key)]; });
     for (size_t i = 0; i < problem_count; ++i)
         if (!out[i]) out[i] = built[built_at.at(keys[i])];
@@ -399,7 +400,8 @@ std::vector<std::shared_ptr<const Setup>> SetupCache::for_problems(
 // parallel
 std::vector<std::shared_ptr<const Setup>> SetupCache::build(const SearchRegion& region, int threads,
                                                             const std::vector<Vec4>& directions,
-                                                            int denominator_exponent, int sub) {
+                                                            const LatticeLevel& at) {
+    const int denominator_exponent = at.K, sub = at.sub;
     const size_t count = directions.size();
     const GateSet& gateset = region.gateset();
     const std::vector<double>& E = this->embedding(gateset, denominator_exponent);

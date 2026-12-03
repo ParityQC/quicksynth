@@ -58,6 +58,12 @@ struct PreciseCap {
     double along = 0.0, across = 0.0, depth = 0.0;
 };
 
+// A level: the sublattice delta^sub Z[zeta]^2 at sqrt2-scale K (SearchRegion::first_level).
+struct LatticeLevel {
+    int K = 0;    // sqrt2-scale
+    int sub = 0;  // delta exponent of the sublattice, 0 .. L - 1
+};
+
 class SearchRegion {
   public:
     SearchRegion(double epsilon, GateSet gateset);
@@ -71,15 +77,15 @@ class SearchRegion {
     int first_scale() const;
     // Finer levels: level l of L per scale is the sublattice delta^sub Z[zeta]^2 at
     // scale K = ceil(l / L), sub = L K - l, delta = 1 - zeta (index 4 per level).
-    double estimate_points(int K, int sub) const {
-        return std::ldexp(estimate_points(K), -2 * sub);
+    double estimate_points(const LatticeLevel& level) const {
+        return std::ldexp(estimate_points(level.K), -2 * level.sub);
     }
-    // estimate_points(K, sub) at the thickness along the target the walk encloses, for its time
+    // estimate_points(level) at the thickness along the target the walk encloses, for its time
     // and the level search's point budgets.
     // Below eps ~ 1e-7 estimate_points() counts the box at the floored half-width, while the
     // double-double dome holds the cap's own thickness, up to 1e2 times thinner at eps = 1e-8.
-    double estimate_walk_points(int K, int sub) const {
-        return walk_share_ * estimate_points(K, sub);
+    double estimate_walk_points(const LatticeLevel& level) const {
+        return walk_share_ * estimate_points(level);
     }
     int first_level(int L) const;
 
@@ -133,10 +139,6 @@ std::vector<double> embedding_inverse(const GateSet& gateset, int K);
 
 // Levels per sqrt2-scale: degree / 2 (sqrt2 = delta^(degree/2) x unit).
 int levels_per_scale(const GateSet& gateset);
-struct LatticeLevel {
-    int K = 0;    // sqrt2-scale
-    int sub = 0;  // delta exponent of the sublattice, 0 .. L - 1
-};
 LatticeLevel level_at(int l, int L);
 
 // The sublattice delta^sub Z[zeta]^2 of a level: M_sub, multiplication by delta^sub on

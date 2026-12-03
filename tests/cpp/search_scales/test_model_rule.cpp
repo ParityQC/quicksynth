@@ -145,7 +145,7 @@ TEST_CASE("the log records every walk of the scan") {
             for (size_t i = 0; i < r.log.size(); ++i) {
                 const SearchLog& e = r.log[i];
                 CHECK_FALSE(e.prefix_scale.has_value());
-                CHECK(e.scale == walks[i].K);
+                CHECK(e.scale == walks[i].level.K);
                 CHECK(e.det_class == walks[i].det_class);
                 CHECK(e.points == walks[i].points);
                 CHECK(e.seconds == walks[i].seconds);
@@ -199,7 +199,7 @@ TEST_CASE("a model split finds nothing cheaper than complete enumeration of its 
             std::optional<Enumerator::Hit> complete;  // cheapest over L..L+3
             for (int K = L; K < L + 4; ++K)
                 for (int det_class : {0, 1})
-                    for (const Enumerator::Hit& h : enumerator.enumerate(V, K, det_class).hits)
+                    for (const Enumerator::Hit& h : enumerator.enumerate(V, {K, 0}, det_class).hits)
                         if (!complete || h.cost.value < complete->cost.value) complete = h;
             const PrefixSets sets = ball.prefix_sets({2}, std::nullopt);
             REQUIRE(sets[0]->prefixes.size() == 240);

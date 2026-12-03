@@ -119,12 +119,11 @@ void LevelSearchRun::walk_scan(int l) {
 // The budgets and prices count the points a walk encloses (estimate_walk_points()); the
 // logs keep estimate_points().
 double LevelSearchRun::estimate_walk_points(int l) const {
-    const auto [K, sub] = level_at(l, search_.settings().levels);
-    return search_.lattice().region().estimate_walk_points(K, sub);
+    return search_.lattice().region().estimate_walk_points(level_at(l, search_.settings().levels));
 }
 
 double LevelSearchRun::estimate_walk_points(const SplitLevel& at) const {
-    return search_.lattice().region().estimate_walk_points(at.remainder.K, at.remainder.sub);
+    return search_.lattice().region().estimate_walk_points(at.remainder);
 }
 
 void LevelSearchRun::scan_until_answer() {

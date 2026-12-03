@@ -101,11 +101,12 @@ int Search::first_level() const {
 
 void Search::walk_scan(int l) {
     const int det_classes = GateSet::kDeterminantClasses;
-    const auto [K, sub] = level_at(l, settings_.levels);
-    const double est = scan_enumerator_.estimate_points(K, sub);
+    const LatticeLevel level = level_at(l, settings_.levels);
+    const auto [K, sub] = level;
+    const double est = scan_enumerator_.estimate_points(level);
     bool hit_here = false;
     for (int det_class = 0; det_class < det_classes; ++det_class) {
-        const Enumerator::Result result = scan_enumerator_.enumerate(V_, K, det_class, sub);
+        const Enumerator::Result result = scan_enumerator_.enumerate(V_, level, det_class);
         hit_here = hit_here || !result.hits.empty();
         for (const Enumerator::Hit& h : result.hits)
             if (!scan_.best || h.cost.value < scan_.best->cost.value) scan_.best = h;
@@ -157,8 +158,7 @@ std::optional<SplitLevel> Search::split_level(size_t set, int l) const {
     const LatticeLevel remainder = level_at(r, L);
     const double walks =
         static_cast<double>(prefixes.prefixes.size() * GateSet::kDeterminantClasses);
-    return SplitLevel{remainder, walks,
-                      scan_enumerator_.estimate_points(remainder.K, remainder.sub)};
+    return SplitLevel{remainder, walks, scan_enumerator_.estimate_points(remainder)};
 }
 
 const Search::Remainders& Search::remainders(size_t set) {

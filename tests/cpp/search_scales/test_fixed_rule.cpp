@@ -57,7 +57,7 @@ std::vector<Scale> scales_of(const std::vector<Enumerator::Result>& walks) {
     for (const Enumerator::Result& s : walks) {
         std::map<int64_t, int64_t> histogram;
         for (const Enumerator::Hit& h : s.hits) ++histogram[h.cost.value];
-        out.emplace_back(s.K, s.det_class, s.points, histogram);
+        out.emplace_back(s.level.K, s.det_class, s.points, histogram);
     }
     return out;
 }

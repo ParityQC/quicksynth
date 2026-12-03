@@ -44,8 +44,7 @@ class Enumerator {
     };
     // One walk: one scale and one determinant class.
     struct Result {
-        int K = 0;
-        int sub = 0;  // sublattice delta^sub (SearchRegion::first_level)
+        LatticeLevel level;
         int det_class = 0;
         int64_t points = 0;  // leaves of the walk
         std::vector<Hit> hits;
@@ -72,13 +71,14 @@ class Enumerator {
     const GateSet& gateset() const { return region_.gateset(); }
     int threads() const { return threads_; }
     double estimate_points(int K) const { return region_.estimate_points(K); }
-    double estimate_points(int K, int sub) const { return region_.estimate_points(K, sub); }
+    double estimate_points(const LatticeLevel& level) const {
+        return region_.estimate_points(level);
+    }
     int first_scale() const { return region_.first_scale(); }
 
-    // Priced elements of class `det_class` at scale K within epsilon of V, in
-    // walk order, and the leaf count.
-    // `sub` > 0 walks only the sublattice delta^sub at scale K.
-    Result enumerate(const Unitary& V, int K, int det_class, int sub = 0);
+    // Priced elements of class `det_class` at `level` within epsilon of V, in walk order, and
+    // the leaf count. A level of sub > 0 walks only the sublattice delta^sub at scale K.
+    Result enumerate(const Unitary& V, const LatticeLevel& level, int det_class);
 
     // Walks many targets at `level`, each capped at `walk_budget` leaves (0 = no
     // cap). Per walk: its survivors and leaf count.

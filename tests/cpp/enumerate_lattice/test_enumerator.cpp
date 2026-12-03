@@ -259,7 +259,7 @@ TEST_CASE("the walk finds a known element at its scale and determinant class") {
     const Unitary V = matrix_unitary(U);
     const int det_class = parity_of(word, 'Q');
     Enumerator enumerator(1e-3, GateSet::sqrt_t(), {1, 3}, 1, {});
-    const Enumerator::Result r = enumerator.enumerate(V, U.denominator_exponent, det_class);
+    const Enumerator::Result r = enumerator.enumerate(V, {U.denominator_exponent, 0}, det_class);
     CHECK(r.points > 0);
     bool found = false;
     for (const Enumerator::Hit& h : r.hits) {
@@ -269,7 +269,7 @@ TEST_CASE("the walk finds a known element at its scale and determinant class") {
     }
     CHECK(found);
     for (const Enumerator::Hit& h :
-         enumerator.enumerate(V, U.denominator_exponent, 1 - det_class).hits)
+         enumerator.enumerate(V, {U.denominator_exponent, 0}, 1 - det_class).hits)
         CHECK(distance_of(h, V) > 1e-9);
 }
 
@@ -279,7 +279,7 @@ TEST_CASE("the batched walk finds the single walk's elements") {
     const Unitary V = matrix_unitary(U);
     const int det_class = parity_of(word, 'Q'), K = U.denominator_exponent;
     Enumerator single(1e-3, GateSet::sqrt_t(), {}, 1, {});
-    const Enumerator::Result walked = single.enumerate(V, K, det_class);
+    const Enumerator::Result walked = single.enumerate(V, {K, 0}, det_class);
     Enumerator batched(1e-3, GateSet::sqrt_t(), {}, 1, {});
     const std::vector<Enumerator::Survivors> b =
         batched.survivors_batch({{V, det_class}}, {K, 0}, 0);
@@ -302,7 +302,7 @@ TEST_CASE("every hit is within epsilon") {
     for (int K : {10, 11})
         for (int det_class : {0, 1}) {
             const Enumerator::Result r =
-                enumerator.enumerate(calibration_targets()[1], K, det_class);
+                enumerator.enumerate(calibration_targets()[1], {K, 0}, det_class);
             hits.insert(hits.end(), r.hits.begin(), r.hits.end());
         }
     REQUIRE_FALSE(hits.empty());  // first-hit scale
@@ -319,8 +319,8 @@ TEST_CASE("the threaded walk returns the same survivors in the same order") {
     Enumerator parallel(1e-3, GateSet::sqrt_t(), {}, 5, {});
     bool any = false;
     for (int det_class : {0, 1}) {
-        const Enumerator::Result a = serial.enumerate(V, 9, det_class);
-        const Enumerator::Result b = parallel.enumerate(V, 9, det_class);
+        const Enumerator::Result a = serial.enumerate(V, {9, 0}, det_class);
+        const Enumerator::Result b = parallel.enumerate(V, {9, 0}, det_class);
         CHECK(a.points == b.points);
         REQUIRE(a.hits.size() == b.hits.size());
         for (size_t i = 0; i < a.hits.size(); ++i) {
@@ -341,7 +341,7 @@ TEST_CASE("on Clifford+T the walk finds a known element in its determinant class
     std::set<int> exact;
     for (int det_class = 0; det_class < GateSet::kDeterminantClasses; ++det_class)
         for (const Enumerator::Hit& h :
-             enumerator.enumerate(V, U.denominator_exponent, det_class).hits)
+             enumerator.enumerate(V, {U.denominator_exponent, 0}, det_class).hits)
             if (distance_of(h, V) < 1e-12) exact.insert(det_class % 2);
     CHECK(exact == std::set<int>{parity_of(word, 'T')});
 }

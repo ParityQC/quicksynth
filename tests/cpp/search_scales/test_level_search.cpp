@@ -98,7 +98,8 @@ TEST_CASE("the level search answers within epsilon and never above its first ans
                     ++split_walks;
                     if (answered) {
                         CHECK(level_of(e) > *answered);
-                        const double est = region.estimate_points(e.scale - *e.prefix_scale, e.sub);
+                        const double est =
+                            region.estimate_points({e.scale - *e.prefix_scale, e.sub});
                         CHECK(e.estimated <= 2.0 * kPrefixBatch * est * (1 + 1e-12));
                     }
                 }
@@ -177,8 +178,8 @@ TEST_CASE("before the first answer the split leaves out levels its set-ups would
         CHECK(level_of(some.front()) > level_of(all.front()));
         // the first walk builds every set-up afresh, so its walks take longer
         const SearchLog& first = some.front();
-        CHECK(walk_seconds(region.estimate_points(first.scale - *first.prefix_scale, first.sub)) >=
-              kFreshSetupSeconds);
+        CHECK(walk_seconds(region.estimate_points(
+                  {first.scale - *first.prefix_scale, first.sub})) >= kFreshSetupSeconds);
         // with the next level over budget, the last one within it is walked
         StageSettings tight = skip;
         tight.split_budget = 2 * all.front().estimated;

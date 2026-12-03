@@ -120,8 +120,8 @@ std::optional<Pick> most_valuable(const Search& search, int Kc,
 void scan_model(Search& search) {
     const SearchSettings& s = search.settings();
     for (int l = search.first_level();; ++l) {
-        // K: the scale of every element not yet walked
-        const auto [K, sub] = level_at(l, s.levels);
+        const LatticeLevel level = level_at(l, s.levels);
+        const int K = level.K;  // the scale of every element not yet walked
         const std::optional<Enumerator::Hit>& best = search.scan().best;
         if (best && search.scan_bound(K) >= static_cast<double>(best->cost.value)) {
             search.certify_scan();
@@ -131,7 +131,7 @@ void scan_model(Search& search) {
             search.reach_incumbent();
             break;
         }
-        const double est = search.lattice().estimate_points(K, sub);
+        const double est = search.lattice().estimate_points(level);
         if (s.scan.rate && best && !model_worth_it(search, K)) break;
         if (est > s.scan.point_budget) break;
         search.walk_scan(l);

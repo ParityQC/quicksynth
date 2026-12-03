@@ -378,8 +378,9 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
             progress = [](const Enumerator::Result& r, double est) {
                 std::vector<int64_t> costs;
                 for (const Enumerator::Hit& h : r.hits) costs.push_back(h.cost.value);
-                print_line(walk_line(r.K, r.det_class, r.points, std::move(costs), est, r.seconds),
-                           true);
+                print_line(
+                    walk_line(r.level.K, r.det_class, r.points, std::move(costs), est, r.seconds),
+                    true);
             };
         SearchResult found =
             run_search(stage_search(stage.settings, target, ball.get(), more.get()), U, progress);
