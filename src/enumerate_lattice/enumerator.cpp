@@ -306,9 +306,10 @@ Enumerator::Result Enumerator::enumerate(const Unitary& V, int K, int det_class,
 }
 
 std::vector<Enumerator::Survivors> Enumerator::survivors_batch(const std::vector<Problem>& problems,
-                                                               int K, int64_t walk_budget,
-                                                               int sub) {
+                                                               const LatticeLevel& level,
+                                                               int64_t walk_budget) {
     if (problems.empty()) return {};
+    const auto [K, sub] = level;
     const GateSet& gateset = region_.gateset();
     const auto setups = setups_->for_problems(region_, threads_, problems, K, sub);
     const std::vector<double>& embedding = setups_->embedding(gateset, K);

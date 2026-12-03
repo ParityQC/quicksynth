@@ -133,8 +133,8 @@ class Search {
 
     const SearchSettings& settings() const { return settings_; }
     const Unitary& target() const { return V_; }
-    // The scan's lattice: its estimates, region and first scale.
-    const Enumerator& lattice() const { return scan_lattice_; }
+    // The scan's enumerator: its estimates, region and first scale.
+    const Enumerator& lattice() const { return scan_enumerator_; }
     // The model rule's model; null under the other rules.
     const StoppingModel* model() const { return model_.get(); }
     // The first level that can hold an element within epsilon.
@@ -189,15 +189,15 @@ class Search {
     // Logs a split walk at `at` of a set of `prefix_scale`.
     void log_split_walk(int prefix_scale, const SplitLevel& at,
                         const std::vector<Enumerator::Survivors>& walks, double seconds);
-    // The split's lattice and remainder slots for settings_.split.sets.
+    // The split's enumerator and remainder slots for settings_.split.sets.
     void prepare_split();
 
     SearchSettings settings_;
     Unitary V_;
     Vec4 direction_;  // V's SU(2) vector, which composites are measured against
     ScanProgress progress_;
-    Enumerator scan_lattice_;
-    std::optional<Enumerator> split_lattice_;  // with prefix sets
+    Enumerator scan_enumerator_;
+    std::optional<Enumerator> split_enumerator_;  // with prefix sets
     std::shared_ptr<const StoppingModel> model_;
     Pricer pricer_;
     std::vector<std::optional<Remainders>> remainders_;

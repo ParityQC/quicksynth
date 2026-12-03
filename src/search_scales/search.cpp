@@ -70,12 +70,12 @@ Search::Search(SearchSettings settings, const Unitary& V, ScanProgress progress)
       V_(V),
       direction_(su2_vector(V)),
       progress_(std::move(progress)),
-      scan_lattice_(settings_.epsilon, settings_.gateset, settings_.price, settings_.threads,
-                    Enumerator::Settings{}),
+      scan_enumerator_(settings_.epsilon, settings_.gateset, settings_.price, settings_.threads,
+                       Enumerator::Settings{}),
       pricer_(Pricer::for_gateset(settings_.gateset, settings_.price)) {
     if (settings_.rule == SearchRule::model)
         model_ = stopping_model(settings_.gateset, settings_.price, settings_.epsilon,
-                                scan_lattice_.first_scale());
+                                scan_enumerator_.first_scale());
     if (settings_.rule == SearchRule::model && !model_) settings_.rule = SearchRule::fixed;
     prepare_split();
 }
@@ -87,25 +87,25 @@ void Search::set_prefix_sets(PrefixSets sets) {
 
 void Search::prepare_split() {
     remainders_.assign(settings_.split.sets.size(), std::nullopt);
-    split_lattice_.reset();
+    split_enumerator_.reset();
     if (!settings_.split.sets.empty())
-        split_lattice_.emplace(settings_.epsilon, settings_.gateset, settings_.price,
-                               settings_.threads,
-                               Enumerator::Settings{transform_cache_for(settings_.split.sets)});
+        split_enumerator_.emplace(settings_.epsilon, settings_.gateset, settings_.price,
+                                  settings_.threads,
+                                  Enumerator::Settings{transform_cache_for(settings_.split.sets)});
 }
 
 int Search::first_level() const {
     const int L = settings_.levels;
-    return L == 1 ? scan_lattice_.first_scale() : scan_lattice_.region().first_level(L);
+    return L == 1 ? scan_enumerator_.first_scale() : scan_enumerator_.region().first_level(L);
 }
 
 void Search::walk_scan(int l) {
     const int det_classes = GateSet::kDeterminantClasses;
     const auto [K, sub] = level_at(l, settings_.levels);
-    const double est = scan_lattice_.estimate_points(K, sub);
+    const double est = scan_enumerator_.estimate_points(K, sub);
     bool hit_here = false;
     for (int det_class = 0; det_class < det_classes; ++det_class) {
-        const Enumerator::Result result = scan_lattice_.enumerate(V_, K, det_class, sub);
+        const Enumerator::Result result = scan_enumerator_.enumerate(V_, K, det_class, sub);
         hit_here = hit_here || !result.hits.empty();
         for (const Enumerator::Hit& h : result.hits)
             if (!scan_.best || h.cost.value < scan_.best->cost.value) scan_.best = h;
@@ -157,7 +157,8 @@ std::optional<SplitLevel> Search::split_level(size_t set, int l) const {
     const LatticeLevel remainder = level_at(r, L);
     const double walks =
         static_cast<double>(prefixes.prefixes.size() * GateSet::kDeterminantClasses);
-    return SplitLevel{remainder, walks, scan_lattice_.estimate_points(remainder.K, remainder.sub)};
+    return SplitLevel{remainder, walks,
+                      scan_enumerator_.estimate_points(remainder.K, remainder.sub)};
 }
 
 const Search::Remainders& Search::remainders(size_t set) {
@@ -192,9 +193,8 @@ bool Search::walk_split(size_t set, int l, const std::vector<size_t>& prefixes) 
         every ? std::vector<Enumerator::Problem>{} : problems_of(problems, prefixes);
     const std::vector<Enumerator::Problem>& to_walk = every ? problems : chosen;
     const double start = steady_seconds();
-    const std::vector<Enumerator::Survivors> walks = split_lattice_->survivors_batch(
-        to_walk, at.remainder.K, leaf_cap(settings_.split.point_budget, std::max(at.walks, 1.0)),
-        at.remainder.sub);
+    const std::vector<Enumerator::Survivors> walks = split_enumerator_->survivors_batch(
+        to_walk, at.remainder, leaf_cap(settings_.split.point_budget, std::max(at.walks, 1.0)));
     bool found = false;
     for (size_t w = 0; w < walks.size(); ++w) {
         const CyclotomicMatrix& prefix = prefix_set.prefixes[prefixes[w / det_classes]];

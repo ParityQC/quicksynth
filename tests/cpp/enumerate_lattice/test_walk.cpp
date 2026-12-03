@@ -76,7 +76,7 @@ bool returned(const Enumerator::Survivors& walk, const Vector4& y) {
 // Whether the walk at (K, sub) for V in `det_class` returns the element of direction y.
 bool returned(Enumerator& enumerator, const Unitary& V, int det_class, int K, int sub,
               const Vector4& y) {
-    return returned(enumerator.survivors_batch({{V, det_class}}, K, 0, sub)[0], y);
+    return returned(enumerator.survivors_batch({{V, det_class}}, {K, sub}, 0)[0], y);
 }
 
 // A random word over `letters` with `length` letters.
@@ -191,7 +191,7 @@ void plant(const Planting& p) {
                                             problems.push_back({matmul(P_inv, V), j});
                                     }
                                     const std::vector<Enumerator::Survivors> results =
-                                        enumerator.survivors_batch(problems, walk.K, 0, walk.sub);
+                                        enumerator.survivors_batch(problems, {walk.K, walk.sub}, 0);
                                     CHECK(returned(results[prefix * GateSet::kDeterminantClasses +
                                                            static_cast<size_t>(det_class)],
                                                    y));
@@ -201,8 +201,8 @@ void plant(const Planting& p) {
                                     // a fresh cache, so the set-up is built where intended
                                     Enumerator fresh(eps, g, {}, 1, {});
                                     if (walk.built_at >= 0)
-                                        fresh.survivors_batch({{V, det_class}}, walk.built_at, 0,
-                                                              walk.sub);
+                                        fresh.survivors_batch({{V, det_class}},
+                                                              {walk.built_at, walk.sub}, 0);
                                     CHECK(returned(fresh, V, det_class, walk.K, walk.sub, y));
                                     continue;
                                 }

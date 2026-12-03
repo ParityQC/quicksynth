@@ -80,10 +80,10 @@ class Enumerator {
     // `sub` > 0 walks only the sublattice delta^sub at scale K.
     Result enumerate(const Unitary& V, int K, int det_class, int sub = 0);
 
-    // Walks many targets at scale K, each capped at `walk_budget` leaves (0 = no
+    // Walks many targets at `level`, each capped at `walk_budget` leaves (0 = no
     // cap). Per walk: its survivors and leaf count.
-    std::vector<Survivors> survivors_batch(const std::vector<Problem>& problems, int K,
-                                           int64_t walk_budget, int sub = 0);
+    std::vector<Survivors> survivors_batch(const std::vector<Problem>& problems,
+                                           const LatticeLevel& level, int64_t walk_budget);
 
     // The unpriced elements su2_element(u1, u2, K) Q^det_class (su2.hpp), K the
     // denominator exponent, of the walk's survivors (n power-basis coefficients

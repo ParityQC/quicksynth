@@ -238,8 +238,8 @@ TEST_CASE("a transform cache cleared within a batch of finer levels keeps the su
     size_t survivors = 0;
     for (int sub : {3, 1, 2}) {
         INFO("sub ", sub);
-        const std::vector<Enumerator::Survivors> a = large.survivors_batch(problems, K, 0, sub);
-        const std::vector<Enumerator::Survivors> b = tiny.survivors_batch(problems, K, 0, sub);
+        const std::vector<Enumerator::Survivors> a = large.survivors_batch(problems, {K, sub}, 0);
+        const std::vector<Enumerator::Survivors> b = tiny.survivors_batch(problems, {K, sub}, 0);
         REQUIRE(a.size() == b.size());
         for (size_t i = 0; i < a.size(); ++i) {
             CHECK(a[i].points == b[i].points);
@@ -281,7 +281,8 @@ TEST_CASE("the batched walk finds the single walk's elements") {
     Enumerator single(1e-3, GateSet::sqrt_t(), {}, 1, {});
     const Enumerator::Result walked = single.enumerate(V, K, det_class);
     Enumerator batched(1e-3, GateSet::sqrt_t(), {}, 1, {});
-    const std::vector<Enumerator::Survivors> b = batched.survivors_batch({{V, det_class}}, K, 0);
+    const std::vector<Enumerator::Survivors> b =
+        batched.survivors_batch({{V, det_class}}, {K, 0}, 0);
     REQUIRE(b.size() == 1);
     CHECK(b[0].points == walked.points);
     std::set<json> rows;
@@ -348,7 +349,7 @@ TEST_CASE("on Clifford+T the walk finds a known element in its determinant class
 TEST_CASE("the walk honours its leaf budget") {
     Enumerator enumerator(0.05, GateSet::sqrt_t(), {1, 3}, 1, {});
     const std::vector<Enumerator::Survivors> b =
-        enumerator.survivors_batch({{calibration_targets()[37], 0}}, 6, 500);
+        enumerator.survivors_batch({{calibration_targets()[37], 0}}, {6, 0}, 500);
     REQUIRE(b.size() == 1);
     CHECK(b[0].points <= 501);
 }
