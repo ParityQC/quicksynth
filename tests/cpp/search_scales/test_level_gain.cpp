@@ -122,7 +122,7 @@ TEST_CASE("the census gain grows with the levels and shrinks with the split's co
     CHECK(gain.scan(56, 62, none, best - 5) < gain.scan(56, 62, none, best));
 }
 
-TEST_CASE("the level search runs where the price has a census, symmetric targets included") {
+TEST_CASE("the level search runs on every target where the price has a census") {
     // without a census the fixed rule walks the finer levels
     SearchSettings s;
     s.epsilon = 1e-4;
