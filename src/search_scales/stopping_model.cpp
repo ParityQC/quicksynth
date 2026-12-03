@@ -10,6 +10,7 @@
 #include "quicksynth/search_scales/stopping_model.hpp"
 
 #include "quicksynth/enumerate_lattice/search_region.hpp"
+#include "quicksynth/search_scales/scale_bound.hpp"
 #include "quicksynth/support/lru.hpp"
 
 #include <algorithm>
