@@ -99,7 +99,7 @@ void check_answer(const Synthesised& a, const Unitary& U, double eps, const Gate
     const auto [n_t, n_q] = magic_counts(a.word);
     CHECK(n_t == a.cost.n_t);
     CHECK(n_q == a.cost.n_q);
-    if (gateset.step != 1) CHECK(n_q == 0);
+    if (gateset.is_clifford_t()) CHECK(n_q == 0);
     const double exact = chord_diamond_distance(matrix_value(e), matrix_of(U));
     CHECK(std::abs(static_cast<long double>(a.distance) - exact) <= kDistanceError);
     CHECK(exact <= eps);
@@ -109,7 +109,7 @@ void check_answer(const Synthesised& a, const Unitary& U, double eps, const Gate
 // A verified stage-0 answer, certified exactly on Clifford+T.
 void check_stage_0(const Synthesised& a, const Unitary& U, double eps, const GateSet& gateset) {
     CHECK(a.stages == 0);
-    CHECK(a.certified == (gateset.step != 1));
+    CHECK(a.certified == (gateset.is_clifford_t()));
     REQUIRE(a.search.has_value());
     CHECK(a.search->source == Source::rotation);
     check_answer(a, U, eps, gateset);
@@ -208,7 +208,7 @@ TEST_CASE("an answer is its hit spelt at the hit's cost" * doctest::test_suite("
         const QuickSynth synth(settings);
         // search price (T-count on Clifford+T)
         const Price price =
-            gateset.step == 1 ? settings.price : Price::clifford_t(settings.price.t);
+            gateset.is_clifford_sqrt_t() ? settings.price : Price::clifford_t(settings.price.t);
         for (const double eps : {1e-3, 1e-5}) {
             for (int i = 0; i < 8; ++i) {
                 const Unitary& U = calibration_targets()[i];
@@ -218,7 +218,7 @@ TEST_CASE("an answer is its hit spelt at the hit's cost" * doctest::test_suite("
                 CHECK(r.cost.n_t == n_t);
                 CHECK(r.cost.n_q == n_q);
                 CHECK(r.cost.value == price.cost(n_t, n_q).value);
-                if (gateset.step != 1) {
+                if (gateset.is_clifford_t()) {
                     CHECK(n_q == 0);
                     CHECK(r.word.find_first_of("Qq") == std::string::npos);
                 }
@@ -480,7 +480,7 @@ TEST_CASE("stage 0 costs no more than the joint walk on the diagonal golden runs
         CHECK(a.cost.value == d["cost"].get<int64_t>());
         const json& recorded = run["result"];
         CHECK(a.cost.value <= recorded["cost"].get<int64_t>());
-        if (gateset.step != 1 && recorded["certified"].get<bool>())
+        if (gateset.is_clifford_t() && recorded["certified"].get<bool>())
             CHECK(a.cost.value == recorded["cost"].get<int64_t>());
     }
 }

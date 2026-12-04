@@ -116,7 +116,7 @@ TEST_CASE("the policy reaches the stage settings") {
             CHECK(all[i].settings.scan.stopping_rule == StoppingRule::fixed);
             const SearchSettings later = stage_search(all[i].settings, 1e-6, nullptr);
             CHECK(later.rule == SearchRule::fixed);
-            CHECK(later.levels == (g.step == 1 ? levels_per_scale(g) : 1));
+            CHECK(later.levels == (g.is_clifford_sqrt_t() ? levels_per_scale(g) : 1));
             CHECK(later.split.below == kSplitBelow - kEpsilonMargin);
         }
     }
@@ -126,7 +126,7 @@ TEST_CASE("a price without a census runs the fixed stopping rule") {
     // no census at sqrt(T) price 1e9 or T price 1e6
     for (const GateSet& g : {GateSet::sqrt_t(), GateSet::clifford_t()}) {
         INFO(g.name());
-        const Price price = g.step == 1 ? Price{1, 1000000000} : Price{1000000, 3};
+        const Price price = g.is_clifford_sqrt_t() ? Price{1, 1000000000} : Price{1000000, 3};
         StageSettings stage;
         stage.gateset = g;
         stage.price = price;

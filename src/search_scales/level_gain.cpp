@@ -27,7 +27,7 @@ CensusGain::CensusGain(const GateSet& gateset, const Price& price, double epsilo
     const int kmax = start + model_span(gateset);
     for (size_t type = 0; type < 2; ++type)
         remainder_counts_[type] = level_counts(gateset, price, kmax, static_cast<int>(type));
-    const bool sqrt_t = gateset.step == 1;
+    const bool sqrt_t = gateset.is_clifford_sqrt_t();
     offset_ = (sqrt_t ? 4 : 2) * split->scale;
     std::map<std::tuple<int64_t, int, bool, bool>, int> shapes;
     for (const auto& prefix : split->prefixes) {

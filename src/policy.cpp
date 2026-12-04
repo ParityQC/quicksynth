@@ -24,7 +24,7 @@ namespace quicksynth {
 
 int prefix_scale_for(double epsilon, const GateSet& gateset) {
     if (epsilon >= kDeepEpsilon) return 2;
-    if (gateset.step == 1) return 3;
+    if (gateset.is_clifford_sqrt_t()) return 3;
     return epsilon >= kDeeperEpsilon ? 4 : 6;
 }
 
@@ -70,7 +70,7 @@ SearchSettings stage_search(const StageSettings& stage, double epsilon, const Co
         model || stage.level_search
             ? (stage.level_search_rate ? stage.level_search_rate : stage.scan.rate)
             : std::nullopt;
-    if (model || (level_rate && out.levels > 1 && gateset.step == 1))
+    if (model || (level_rate && out.levels > 1 && gateset.is_clifford_sqrt_t()))
         out.rule = SearchRule::levels;
     else
         out.rule = SearchRule::fixed;
@@ -100,11 +100,11 @@ SearchSettings stage_search(const StageSettings& stage, double epsilon, const Co
 std::vector<Stage> stages(double epsilon, const StageSettings& first) {
     const GateSet& gateset = first.gateset;
     const int base = prefix_scale_for(epsilon, gateset);
-    const int top = gateset.step != 1 && base >= 4 ? base + 1 : 4;
+    const int top = gateset.is_clifford_t() && base >= 4 ? base + 1 : 4;
     StageSettings later = first;
     // synthesise runs their scan, then their split: the fixed rule, on whole scales of Clifford+T
     later.scan.stopping_rule = StoppingRule::fixed;
-    later.scan.fine_levels = first.scan.fine_levels && gateset.step == 1;
+    later.scan.fine_levels = first.scan.fine_levels && gateset.is_clifford_sqrt_t();
     later.level_search = false;
     later.scan.point_budget = kPointBudget;
     later.max_prefixes = std::nullopt;
@@ -120,7 +120,7 @@ std::vector<Stage> stages(double epsilon, const StageSettings& first) {
     }
     // Clifford+T below kDeeperEpsilon: the last stage splits one prefix scale
     // past stage 2, at kDeeperLastBudget
-    const bool deeper = gateset.step != 1 && base > 4;
+    const bool deeper = gateset.is_clifford_t() && base > 4;
     const double last_budget = deeper ? kDeeperLastBudget : 3e9;
     Stage last{later, "{" + uncapped +
                           (deeper ? "'prefix_scale': " + std::to_string(top + 1) + ", " : "") +

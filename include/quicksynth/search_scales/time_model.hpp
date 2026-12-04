@@ -42,7 +42,7 @@ inline constexpr SetupSeconds kSetupSecondsCliffordT{1.5e-5, 4e-6};
 
 // Not constexpr: GateSet holds a vector.
 inline const SetupSeconds& setup_seconds(const GateSet& gateset) {
-    return gateset.step == 1 ? kSetupSecondsSqrtT : kSetupSecondsCliffordT;
+    return gateset.is_clifford_sqrt_t() ? kSetupSecondsSqrtT : kSetupSecondsCliffordT;
 }
 
 }  // namespace quicksynth

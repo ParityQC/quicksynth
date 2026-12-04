@@ -15,7 +15,7 @@
 namespace quicksynth {
 
 double reference_throughput(const GateSet& gateset) {
-    return gateset.step == 1 ? kReferenceThroughputSqrtT : kReferenceThroughputCliffordT;
+    return gateset.is_clifford_sqrt_t() ? kReferenceThroughputSqrtT : kReferenceThroughputCliffordT;
 }
 
 namespace {
@@ -42,7 +42,7 @@ constexpr Knots kKnotsCliffordT{{{0.1, 8.5e-6},
 }  // namespace
 
 double walk_seconds(const GateSet& gateset, double est) {
-    const bool sqrt_t = gateset.step == 1;
+    const bool sqrt_t = gateset.is_clifford_sqrt_t();
     const Knots& knots = sqrt_t ? kKnotsSqrtT : kKnotsCliffordT;
     const double slope_above = sqrt_t ? 0.75 : 0.95;
     if (!(est > knots[0][0])) return knots[0][1];

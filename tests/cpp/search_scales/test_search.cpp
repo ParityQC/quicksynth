@@ -75,7 +75,7 @@ TEST_SUITE("golden") {
 TEST_CASE("QuickSynth keeps the cheaper of the two searches") {
     for (const GateSet& gateset : {GateSet::sqrt_t(), GateSet::clifford_t()}) {
         INFO(gateset.name());
-        const bool sqrt_t = gateset.step == 1;
+        const bool sqrt_t = gateset.is_clifford_sqrt_t();
         const StageSettings s = stage_of(gateset, sqrt_t ? Price{1, 3} : Price{1, 1});
         for (size_t i = 46; i < 49; ++i) {
             INFO("calibration target ", i);
@@ -230,7 +230,7 @@ TEST_CASE("the log records every walk of the scan") {
     const Unitary& V = calibration_targets()[79];
     for (const GateSet& g : {GateSet::sqrt_t(), GateSet::clifford_t()}) {
         INFO(g.name());
-        const Price price = g.step == 1 ? Price{1, 3} : Price{1, 1};
+        const Price price = g.is_clifford_sqrt_t() ? Price{1, 3} : Price{1, 1};
         std::vector<Enumerator::Result> walks;
         const Scanned r =
             scan_stage(stage_of(g, price), 1e-3, V,

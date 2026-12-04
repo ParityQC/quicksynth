@@ -218,7 +218,7 @@ void LevelSearchRun::walk_while_worth_it() {
 void LevelSearchRun::walk_to_certificate() {
     const SearchSettings& s = search_.settings();
     // does only concern the Clifford + T case
-    if (s.gateset.step == 1 || !search_.scan().best) return;
+    if (s.gateset.is_clifford_sqrt_t() || !search_.scan().best) return;
     for (int l = scan_.level + 1;; ++l) {
         const LatticeLevel level = level_at(l, s.levels);
         if (search_.stop_scan_at(level.K)) return;

@@ -111,7 +111,7 @@ void plant(const Planting& p) {
     int64_t required = 0;
     std::array<int64_t, 2> classes{};
     for (const GateSet& g : {GateSet::clifford_t(), GateSet::sqrt_t()}) {
-        const bool sqrt_t = g.step == 1;
+        const bool sqrt_t = g.is_clifford_sqrt_t();
         const std::string letters = sqrt_t ? "HSTQ" : "HST";
         const char magic = sqrt_t ? 'Q' : 'T';
         const int finest = levels_per_scale(g) - 1;

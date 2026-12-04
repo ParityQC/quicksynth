@@ -36,7 +36,7 @@ std::optional<int> split_start(const Search& search) {
     const ScanState& scan = search.scan();
     if (!scan.last_level) return std::nullopt;
     const SearchSettings& s = search.settings();
-    const bool from_hit = s.levels == 1 || s.gateset.step != 1;
+    const bool from_hit = s.levels == 1 || s.gateset.is_clifford_t();
     if (from_hit && scan.first_hit_level) return scan.first_hit_level;
     return *scan.last_level + 1;
 }
@@ -62,7 +62,7 @@ size_t affordable_prefixes(const Search& search, double est, size_t prefixes,
     const SearchSettings& s = search.settings();
     if (!s.split.rate || !best_cost) return prefixes;
     const SplitWalkPrice& price =
-        s.gateset.step == 1 ? kSplitWalkPriceSqrtT : kSplitWalkPriceCliffordT;
+        s.gateset.is_clifford_sqrt_t() ? kSplitWalkPriceSqrtT : kSplitWalkPriceCliffordT;
     // time allowance kScaleSaving x best / rate over the per-prefix time
     const double per_prefix =
         GateSet::kDeterminantClasses * (price.overhead + est / price.throughput);

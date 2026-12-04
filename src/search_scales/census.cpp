@@ -39,13 +39,13 @@ double type_sequences(int n, int n_t, int first, int last, const std::vector<dou
 
 }  // namespace
 
-int model_span(const GateSet& gateset) { return gateset.step == 1 ? 16 : 28; }
+int model_span(const GateSet& gateset) { return gateset.is_clifford_sqrt_t() ? 16 : 28; }
 
 int syllable_exponent(bool sqrt_t, int type) { return sqrt_t ? (type == 0 ? 2 : 3) : 1; }
 
 int64_t census_cost_cap(const GateSet& gateset, const Price& price, int max_scale) {
     const int64_t t = t_syllable_cost(gateset, price);
-    if (gateset.step != 1) return t * (2 * max_scale + 4);
+    if (gateset.is_clifford_t()) return t * (2 * max_scale + 4);
     return std::max<int64_t>(t * (2 * max_scale + 4), (price.q * (4 * max_scale + 8) + 2) / 3) + 2;
 }
 
@@ -59,7 +59,7 @@ bool has_census(const GateSet& gateset, const Price& price, double epsilon) {
 
 Census::Census(const GateSet& gateset, const Price& price, int max_scale,
                std::optional<int> first_syllable)
-    : sqrt_t_(gateset.step == 1),
+    : sqrt_t_(gateset.is_clifford_sqrt_t()),
       t_(t_syllable_cost(gateset, price)),
       q_(sqrt_t_ ? price.q : 0),
       first_syllable_(first_syllable),
@@ -136,7 +136,7 @@ std::shared_ptr<const LevelCounts> level_counts(const GateSet& gateset, const Pr
     using Key = std::tuple<int, int64_t, int64_t, int, int>;
     static std::mutex mutex;
     static Lru<Key, std::shared_ptr<const LevelCounts>> cache(24);
-    const Key key{gateset.step, price.t, gateset.step == 1 ? price.q : 1, max_scale,
+    const Key key{gateset.step, price.t, gateset.is_clifford_sqrt_t() ? price.q : 1, max_scale,
                   first_syllable.value_or(-1)};
     std::lock_guard<std::mutex> lock(mutex);
     if (auto* hit = cache.find(key)) return *hit;

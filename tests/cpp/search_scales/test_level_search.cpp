@@ -44,7 +44,7 @@ StageSettings level_settings(double rate) {
 
 SearchResult search_at(double eps, StageSettings s, const Unitary& V,
                        const GateSet& gateset = GateSet::sqrt_t()) {
-    const bool sqrt_t = gateset.step == 1;
+    const bool sqrt_t = gateset.is_clifford_sqrt_t();
     s.gateset = gateset;
     s.price = sqrt_t ? Price{1, 3} : Price{1, 1};
     return run_stage(s, eps, V, recorded_prefix_ball(sqrt_t ? "sqrtT" : "T"));

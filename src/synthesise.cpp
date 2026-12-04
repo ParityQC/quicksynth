@@ -34,7 +34,7 @@ namespace {
 
 // Searched price; Clifford+T uses t only.
 Price searched_price(const GateSet& gateset, const Price& price) {
-    return gateset.step == 1 ? price : Price::clifford_t(price.t);
+    return gateset.is_clifford_sqrt_t() ? price : Price::clifford_t(price.t);
 }
 
 std::string format(const char* fmt, double x) {
@@ -114,12 +114,12 @@ int prefix_radius(const Price& price, bool use_q, int scale) {
 int split_radius(const Price& price, const GateSet& gateset, double epsilon, int scale) {
     if (epsilon >= kDeepEpsilon) return kPrefixRadius;
     // every Clifford+T coset of the scale: none of scale k beyond T-count 2k
-    if (gateset.step != 1 && epsilon < kDeeperEpsilon) {
+    if (gateset.is_clifford_t() && epsilon < kDeeperEpsilon) {
         if (price.t > std::numeric_limits<int>::max() / (2 * scale))
             throw std::invalid_argument("split radius: the T price is too large");
         return 2 * scale * static_cast<int>(price.t);
     }
-    return prefix_radius(price, gateset.step == 1, scale);
+    return prefix_radius(price, gateset.is_clifford_sqrt_t(), scale);
 }
 
 // --- QuickSynth -----------------------------------------------------------------------
@@ -146,7 +146,7 @@ StageSettings QuickSynth::first_stage(double epsilon) const {
     out.split_budget = split_budget_for(epsilon);
     out.split_below = kSplitBelow - kEpsilonMargin;
     // every coset of the prefix scale (split_radius), no fallback sets
-    if (s.gateset.step != 1 && epsilon < kDeeperEpsilon) {
+    if (s.gateset.is_clifford_t() && epsilon < kDeeperEpsilon) {
         out.max_prefixes = std::nullopt;
         out.fallback_scales = false;
     }
@@ -164,7 +164,8 @@ StageSettings QuickSynth::first_stage(double epsilon) const {
     // Clifford+T's fixed rule gains nothing from finer levels at its two levels per scale; the
     // level search of its model stopping rule walks them
     const bool model = out.scan.stopping_rule == StoppingRule::model;
-    out.scan.fine_levels = s.fine_levels.value_or(true) && (s.gateset.step == 1 || model);
+    out.scan.fine_levels =
+        s.fine_levels.value_or(true) && (s.gateset.is_clifford_sqrt_t() || model);
     out.scan.extra_levels = s.extra_levels;
     out.split_levels = s.split_levels;
     out.level_search = s.level_search;
@@ -176,7 +177,7 @@ StageSettings QuickSynth::first_stage(double epsilon) const {
 std::shared_ptr<CostBall> QuickSynth::stage_ball(double epsilon, int prefix_scale) const {
     const GateSet& gateset = settings_.gateset;
     const int radius = split_radius(price_, gateset, epsilon, prefix_scale);
-    return prefix_ball(price_, gateset.step == 1, radius);
+    return prefix_ball(price_, gateset.is_clifford_sqrt_t(), radius);
 }
 
 int QuickSynth::rotation_solvable() const {
@@ -194,7 +195,7 @@ std::optional<Synthesised> QuickSynth::rotation_stage(const Unitary& U, double e
                                                       std::vector<std::pair<int, SearchLog>>& log,
                                                       bool& final) const {
     const Settings& s = settings_;
-    const bool use_q = s.gateset.step == 1;
+    const bool use_q = s.gateset.is_clifford_sqrt_t();
     // kEpsilonMargin: an exact target's residual is rounding, up to about 1e-16
     const std::optional<DiagonalForm> form =
         diagonal_form(U, s.rotation_tolerance * epsilon + kEpsilonMargin);
@@ -248,7 +249,7 @@ Synthesised QuickSynth::synthesise(const Unitary& U, double epsilon) const {
     const double start = wall_seconds();
     const Settings& s = settings_;
     Synthesised out = search(U, epsilon);
-    if (s.gateset.step != 1) return out;
+    if (s.gateset.is_clifford_t()) return out;
     if (s.time_limit && wall_seconds() > start + *s.time_limit) return out;
     Settings t_only = s;
     t_only.gateset = GateSet::clifford_t();
@@ -328,7 +329,7 @@ std::optional<Synthesised> QuickSynth::cheaper_than(const Unitary& U, double eps
 Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
     const double start = wall_seconds();
     const Settings& s = settings_;
-    const bool use_q = s.gateset.step == 1;
+    const bool use_q = s.gateset.is_clifford_sqrt_t();
     // t_cost > 2 q_cost, overflow-free for prices >= 1
     if (use_q && price_.t - price_.q > price_.q)
         throw std::invalid_argument(
