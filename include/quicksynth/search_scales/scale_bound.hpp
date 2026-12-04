@@ -24,7 +24,7 @@ namespace quicksynth {
 
 // Cost of a T syllable: min(t, 2q) on Clifford+sqrt(T) (Q Q = T), else t.
 inline int64_t t_syllable_cost(const GateSet& gateset, const Price& price) {
-    return gateset.step == 1 ? std::min(price.t, 2 * price.q) : price.t;
+    return gateset.is_clifford_sqrt_t() ? std::min(price.t, 2 * price.q) : price.t;
 }
 
 // Prefix-split bound: the Clifford+T bound; none on Clifford+sqrt(T), where the

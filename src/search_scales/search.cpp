@@ -9,9 +9,9 @@
 
 #include "quicksynth/search_scales/search.hpp"
 
+#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/search_scales/fixed_rule.hpp"
 #include "quicksynth/search_scales/level_search.hpp"
-#include "quicksynth/search_scales/model_rule.hpp"
 #include "quicksynth/search_scales/scale_bound.hpp"
 #include "quicksynth/support/clock.hpp"
 
@@ -65,12 +65,9 @@ Search::Search(SearchSettings settings, const Unitary& V, ScanProgress progress)
       scan_enumerator_(settings_.epsilon, settings_.gateset, settings_.price, settings_.threads,
                        Enumerator::Settings{}),
       pricer_(Pricer::for_gateset(settings_.gateset, settings_.price)) {
-    // the model rule and the level search price their walks with the census
-    if (!has_stopping_model(settings_.gateset, settings_.price, scan_enumerator_.first_scale()))
+    // the level search prices its walks with the census
+    if (!has_census(settings_.gateset, settings_.price, scan_enumerator_.first_scale()))
         settings_.rule = SearchRule::fixed;
-    if (settings_.rule == SearchRule::model)
-        model_ = stopping_model(settings_.gateset, settings_.price, settings_.epsilon,
-                                scan_enumerator_.first_scale());
     prepare_split();
 }
 
@@ -270,27 +267,18 @@ std::vector<size_t> first_prefixes(size_t n) {
     return out;
 }
 
-void scan(Search& search) {
-    if (search.settings().rule == SearchRule::model)
-        scan_model(search);
-    else
-        scan_fixed(search);
-}
+void scan(Search& search) { scan_fixed(search); }
 
 bool split_wanted(const Search& search) {
     const SearchSettings& s = search.settings();
     const ScanState& scanned = search.scan();
     if (scanned.certified || scanned.incumbent_reached) return false;
-    return s.rule == SearchRule::model || !scanned.best || s.epsilon < s.split.below;
+    return !scanned.best || s.epsilon < s.split.below;
 }
 
 void split(Search& search) {
     search.start_split();
-    const SearchSettings& s = search.settings();
-    if (s.rule == SearchRule::model)
-        split_model(search, s.epsilon < s.split.below);
-    else
-        split_fixed(search);
+    split_fixed(search);
 }
 
 SearchResult run_search(const SearchSettings& settings, const Unitary& V, ScanProgress progress) {

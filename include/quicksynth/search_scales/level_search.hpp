@@ -40,7 +40,7 @@ namespace quicksynth {
 constexpr double kSkipHeadroom = 4.0;
 
 // The level search of `search`, whose levels are finer levels (levels > 1) and whose price
-// has a census (has_stopping_model).
+// has a census (has_census).
 void search_levels(Search& search);
 
 }  // namespace quicksynth

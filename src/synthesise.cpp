@@ -11,10 +11,12 @@
 
 #include "quicksynth/synthesise_rotation/diagonal_form.hpp"
 #include "quicksynth/synthesise_rotation/rotation_search.hpp"
+#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/exact_synthesis/descent.hpp"
 #include "quicksynth/exact_synthesis/normal_form.hpp"
 #include "quicksynth/data_structures/distance.hpp"
 #include "quicksynth/data_structures/prefix_sets.hpp"
+#include "quicksynth/data_structures/su2.hpp"
 #include "quicksynth/support/clock.hpp"
 #include "quicksynth/support/host.hpp"
 #include "quicksynth/support/lru.hpp"
@@ -32,7 +34,7 @@ namespace {
 
 // Searched price; Clifford+T uses t only.
 Price searched_price(const GateSet& gateset, const Price& price) {
-    return gateset.step == 1 ? price : Price::clifford_t(price.t);
+    return gateset.is_clifford_sqrt_t() ? price : Price::clifford_t(price.t);
 }
 
 std::string format(const char* fmt, double x) {
@@ -112,12 +114,12 @@ int prefix_radius(const Price& price, bool use_q, int scale) {
 int split_radius(const Price& price, const GateSet& gateset, double epsilon, int scale) {
     if (epsilon >= kDeepEpsilon) return kPrefixRadius;
     // every Clifford+T coset of the scale: none of scale k beyond T-count 2k
-    if (gateset.step != 1 && epsilon < kDeeperEpsilon) {
+    if (gateset.is_clifford_t() && epsilon < kDeeperEpsilon) {
         if (price.t > std::numeric_limits<int>::max() / (2 * scale))
             throw std::invalid_argument("split radius: the T price is too large");
         return 2 * scale * static_cast<int>(price.t);
     }
-    return prefix_radius(price, gateset.step == 1, scale);
+    return prefix_radius(price, gateset.is_clifford_sqrt_t(), scale);
 }
 
 // --- QuickSynth -----------------------------------------------------------------------
@@ -125,7 +127,7 @@ int split_radius(const Price& price, const GateSet& gateset, double epsilon, int
 QuickSynth::QuickSynth(Settings settings)
     : settings_(std::move(settings)), price_(searched_price(settings_.gateset, settings_.price)) {}
 
-StageSettings QuickSynth::first_stage(double epsilon, bool fallback) const {
+StageSettings QuickSynth::first_stage(double epsilon) const {
     const Settings& s = settings_;
     StageSettings out;
     out.gateset = s.gateset;
@@ -133,9 +135,9 @@ StageSettings QuickSynth::first_stage(double epsilon, bool fallback) const {
     out.threads = std::max(1, s.workers);
     if (s.extra_scales) out.scan.extra_scales = *s.extra_scales;
     if (s.point_budget) out.scan.point_budget = *s.point_budget;
-    // model stopping rule only if the price has a model at the search target
-    out.scan.stopping_rule = s.stopping_rule == StoppingRule::model && !fallback &&
-                                     has_stopping_model(s.gateset, price_, epsilon - kEpsilonMargin)
+    // model stopping rule only if the price has a census at the search target
+    out.scan.stopping_rule = s.stopping_rule == StoppingRule::model &&
+                                     has_census(s.gateset, price_, epsilon - kEpsilonMargin)
                                  ? StoppingRule::model
                                  : StoppingRule::fixed;
     // Split settings follow the requested epsilon, not the search target: at
@@ -144,7 +146,7 @@ StageSettings QuickSynth::first_stage(double epsilon, bool fallback) const {
     out.split_budget = split_budget_for(epsilon);
     out.split_below = kSplitBelow - kEpsilonMargin;
     // every coset of the prefix scale (split_radius), no fallback sets
-    if (s.gateset.step != 1 && epsilon < kDeeperEpsilon) {
+    if (s.gateset.is_clifford_t() && epsilon < kDeeperEpsilon) {
         out.max_prefixes = std::nullopt;
         out.fallback_scales = false;
     }
@@ -159,8 +161,11 @@ StageSettings QuickSynth::first_stage(double epsilon, bool fallback) const {
         out.level_search_rate = *s.rate;
     }
     out.split_partial = s.partial_walk;
-    // Clifford+T gains nothing from finer levels at its two levels per scale
-    out.scan.fine_levels = s.fine_levels.value_or(true) && s.gateset.step == 1;
+    // Clifford+T's fixed rule gains nothing from finer levels at its two levels per scale; the
+    // level search of its model stopping rule walks them
+    const bool model = out.scan.stopping_rule == StoppingRule::model;
+    out.scan.fine_levels =
+        s.fine_levels.value_or(true) && (s.gateset.is_clifford_sqrt_t() || model);
     out.scan.extra_levels = s.extra_levels;
     out.split_levels = s.split_levels;
     out.level_search = s.level_search;
@@ -168,21 +173,11 @@ StageSettings QuickSynth::first_stage(double epsilon, bool fallback) const {
     return out;
 }
 
-// Prefix ball for stopping_extra_scales, sized for kMaxPrefixes of the deepest;
-// null for the fixed stopping rule or no extra scales.
-std::shared_ptr<CostBall> QuickSynth::stopping_ball(const StageSettings& stage) const {
-    if (stage.scan.stopping_rule != StoppingRule::model) return nullptr;
-    const std::vector<int> more = stopping_extra_scales(stage.prefix_scale.value());
-    if (more.empty()) return nullptr;
-    const bool use_q = settings_.gateset.step == 1;
-    return prefix_ball(price_, use_q, prefix_radius(price_, use_q, more.back()));
-}
-
 // A stage's split prefix ball at split_radius(epsilon).
 std::shared_ptr<CostBall> QuickSynth::stage_ball(double epsilon, int prefix_scale) const {
     const GateSet& gateset = settings_.gateset;
     const int radius = split_radius(price_, gateset, epsilon, prefix_scale);
-    return prefix_ball(price_, gateset.step == 1, radius);
+    return prefix_ball(price_, gateset.is_clifford_sqrt_t(), radius);
 }
 
 int QuickSynth::rotation_solvable() const {
@@ -200,7 +195,7 @@ std::optional<Synthesised> QuickSynth::rotation_stage(const Unitary& U, double e
                                                       std::vector<std::pair<int, SearchLog>>& log,
                                                       bool& final) const {
     const Settings& s = settings_;
-    const bool use_q = s.gateset.step == 1;
+    const bool use_q = s.gateset.is_clifford_sqrt_t();
     // kEpsilonMargin: an exact target's residual is rounding, up to about 1e-16
     const std::optional<DiagonalForm> form =
         diagonal_form(U, s.rotation_tolerance * epsilon + kEpsilonMargin);
@@ -254,11 +249,13 @@ Synthesised QuickSynth::synthesise(const Unitary& U, double epsilon) const {
     const double start = wall_seconds();
     const Settings& s = settings_;
     Synthesised out = search(U, epsilon);
-    if (s.gateset.step != 1) return out;
+    if (s.gateset.is_clifford_t()) return out;
     if (s.time_limit && wall_seconds() > start + *s.time_limit) return out;
     Settings t_only = s;
     t_only.gateset = GateSet::clifford_t();
     t_only.verbose = false;
+    // the fixed rule stops at the incumbent and builds the prefix ball only for a split
+    t_only.stopping_rule = StoppingRule::fixed;
     std::optional<double> deadline;
     if (s.time_limit) deadline = start + *s.time_limit;
     std::optional<Synthesised> pure =
@@ -292,8 +289,7 @@ std::optional<Synthesised> QuickSynth::cheaper_than(const Unitary& U, double eps
         if (found && found->cost.value < cost) return found;
         if (found) return std::nullopt;  // final on Clifford+T
     }
-    const bool fallback = s.stopping_rule == StoppingRule::model && stopping_fallback(U);
-    const std::vector<Stage> all = stages(epsilon, first_stage(epsilon, fallback));
+    const std::vector<Stage> all = stages(epsilon, first_stage(epsilon));
     const double target = epsilon - kEpsilonMargin;
     for (size_t i = 1; i <= all.size(); ++i) {
         poll_interrupt();
@@ -310,8 +306,7 @@ std::optional<Synthesised> QuickSynth::cheaper_than(const Unitary& U, double eps
             return std::nullopt;
         if (split_wanted(search)) {
             const auto ball = stage_ball(epsilon, stage.prefix_scale.value());
-            const auto more = stopping_ball(stage);
-            search.set_prefix_sets(stage_prefix_sets(stage, target, *ball, more.get()));
+            search.set_prefix_sets(stage_prefix_sets(stage, target, *ball));
             split(search);
         }
         SearchResult found = search.result();
@@ -334,15 +329,13 @@ std::optional<Synthesised> QuickSynth::cheaper_than(const Unitary& U, double eps
 Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
     const double start = wall_seconds();
     const Settings& s = settings_;
-    const bool use_q = s.gateset.step == 1;
+    const bool use_q = s.gateset.is_clifford_sqrt_t();
     // t_cost > 2 q_cost, overflow-free for prices >= 1
     if (use_q && price_.t - price_.q > price_.q)
         throw std::invalid_argument(
             "t_cost exceeds two sqrt(T) gates, so T is never used; set t_cost <= 2 * q_cost");
     const double target = epsilon - kEpsilonMargin;
-    // targets with a Clifford symmetry run stage 1 under the fixed rule (stopping_fallback)
-    const bool fallback = s.stopping_rule == StoppingRule::model && stopping_fallback(U);
-    const std::vector<Stage> all = stages(epsilon, first_stage(epsilon, fallback));
+    const std::vector<Stage> all = stages(epsilon, first_stage(epsilon));
     const size_t n = all.size();
     Synthesised out;
     // stage 0's word when the stages search for a cheaper one
@@ -372,7 +365,6 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
                                    s.time_limit_text + " s)");
         }
         const auto ball = stage_ball(epsilon, stage.settings.prefix_scale.value());
-        const auto more = stopping_ball(stage.settings);
         ScanProgress progress;
         if (s.verbose)
             progress = [](const Enumerator::Result& r, double est) {
@@ -383,7 +375,7 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
                     true);
             };
         SearchResult found =
-            run_search(stage_search(stage.settings, target, ball.get(), more.get()), U, progress);
+            run_search(stage_search(stage.settings, target, ball.get()), U, progress);
         for (const SearchLog& entry : found.log) out.log.emplace_back(static_cast<int>(i), entry);
         if (s.verbose)
             print_line("stage " + std::to_string(i) + "/" + std::to_string(n) + " " +
@@ -413,12 +405,10 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
 }
 
 void QuickSynth::prepare(double epsilon) const {
-    for (const Stage& stage : stages(epsilon, first_stage(epsilon, false))) {
+    for (const Stage& stage : stages(epsilon, first_stage(epsilon))) {
         const int scale = stage.settings.prefix_scale.value();
         auto ball = stage_ball(epsilon, scale);
         ball->prefix_sets(split_scales(stage.settings, scale), stage.settings.max_prefixes);
-        if (auto more = stopping_ball(stage.settings))
-            more->prefix_sets(stopping_extra_scales(scale), stage.settings.max_prefixes);
     }
 }
 

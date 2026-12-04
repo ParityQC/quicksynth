@@ -131,8 +131,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--fine-levels",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="Clifford+sqrt(T): four finer levels per scale, by saving per second; "
-        "fixed stopping rule only (default: on; --no-fine-levels: whole scales)",
+        help="finer levels, by saving per second: four per scale on Clifford+sqrt(T), "
+        "two on Clifford+T under the model stopping rule (default: on; "
+        "--no-fine-levels: whole scales)",
     )
     p.add_argument(
         "--no-rotation-path",
