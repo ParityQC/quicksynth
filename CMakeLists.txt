@@ -81,8 +81,8 @@ set(_QUICKSYNTH_SOLVE_NORM_EQUATION
   solve_norm_equation/prime_ideals.cpp solve_norm_equation/relative_norm.cpp)
 set(_QUICKSYNTH_SEARCH_SCALES
   search_scales/census.cpp search_scales/fixed_rule.cpp search_scales/level_gain.cpp
-  search_scales/level_search.cpp search_scales/model_rule.cpp search_scales/scale_bound.cpp
-  search_scales/search.cpp search_scales/stopping_model.cpp search_scales/time_model.cpp)
+  search_scales/level_search.cpp search_scales/scale_bound.cpp search_scales/search.cpp
+  search_scales/time_model.cpp)
 set(_QUICKSYNTH_ENUMERATE_LATTICE
   enumerate_lattice/enumerator.cpp enumerate_lattice/lll.cpp enumerate_lattice/search_region.cpp
   enumerate_lattice/setup.cpp enumerate_lattice/walk.cpp)

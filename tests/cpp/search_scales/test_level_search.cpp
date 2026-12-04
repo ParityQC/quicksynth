@@ -8,7 +8,7 @@
 // ===----------------------------------------------------------------------===//
 
 // The level search through run_search: answers, stopping, the split without a scan
-// answer, and Clifford+T left on the fixed depth.
+// answer, Clifford+T left on the fixed depth, and the certificate of its model rule.
 
 #include "fixtures.hpp"
 #include "oracles.hpp"
@@ -178,8 +178,8 @@ TEST_CASE("before the first answer the split leaves out levels its set-ups would
         CHECK(level_of(some.front()) > level_of(all.front()));
         // the first walk builds every set-up afresh, so its walks take longer
         const SearchLog& first = some.front();
-        CHECK(walk_seconds(region.estimate_points(
-                  {first.scale - *first.prefix_scale, first.sub})) >= kFreshSetupSeconds);
+        CHECK(walk_seconds(g, region.estimate_points({first.scale - *first.prefix_scale,
+                                                      first.sub})) >= setup_seconds(g).fresh);
         // with the next level over budget, the last one within it is walked
         StageSettings tight = skip;
         tight.split_budget = 2 * all.front().estimated;
@@ -206,6 +206,28 @@ TEST_CASE("Clifford+T keeps the fixed depth under level_search") {
             CHECK(a.log[j].points == b.log[j].points);
         }
     }
+}
+
+TEST_CASE("on Clifford+T the model rule's level search walks on to a certificate") {
+    // a certified answer is optimal, so it agrees with a certified answer of the fixed rule
+    int certified = 0;
+    for (size_t i = 0; i < 6; ++i) {
+        INFO("calibration target ", i);
+        const Unitary& V = calibration_targets()[i];
+        StageSettings model = level_settings(kDefaultRate);
+        model.scan.stopping_rule = StoppingRule::model;
+        StageSettings fixed;
+        fixed.split_below = model.split_below;
+        const SearchResult a = search_at(1e-3, model, V, GateSet::clifford_t());
+        const SearchResult b = search_at(1e-3, fixed, V, GateSet::clifford_t());
+        REQUIRE(a.best.has_value());
+        REQUIRE(b.best.has_value());
+        if (!a.summary.scan_certified) continue;
+        ++certified;
+        CHECK(a.best->cost.value <= b.best->cost.value);
+        if (b.summary.scan_certified) CHECK(a.best->cost.value == b.best->cost.value);
+    }
+    CHECK(certified > 0);
 }
 
 }  // namespace quicksynth::test

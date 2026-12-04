@@ -23,8 +23,8 @@
 // none while a cost ball is built.
 //
 // On Clifford+sqrt(T) a Clifford+T search then looks for a pure-T word
-// cheaper than the answer: stage 0 and the stages, with the answer's cost as
-// the incumbent, so each stops where its scale bound reaches that cost.
+// cheaper than the answer: stage 0 and the stages under the fixed stopping rule, with the
+// answer's cost as the incumbent, so each stops where its scale bound reaches that cost.
 // A pure-T word lies far deeper in the sqrt(T) scales than a sqrt(T) word of
 // its cost, so the sqrt(T) search stops before it; at a high sqrt(T) price
 // it can be the cheaper. Its walks are not logged; under verbose one line
@@ -38,7 +38,6 @@
 
 #include "quicksynth/policy.hpp"
 #include "quicksynth/search_scales/search.hpp"
-#include "quicksynth/search_scales/stopping_model.hpp"
 #include "quicksynth/price_candidates/price.hpp"
 #include "quicksynth/data_structures/cost_ball.hpp"
 #include "quicksynth/data_structures/gate_set.hpp"
@@ -93,8 +92,8 @@ class QuickSynth {
         // `fast`)
         std::optional<double> rate;
         bool partial_walk = false;  // SearchSettings::Split::partial
-        // Clifford+sqrt(T), fixed stopping rule: finer levels (StageSettings::Scan::fine_levels);
-        // none: on
+        // finer levels (StageSettings::Scan::fine_levels) on Clifford+sqrt(T), and on Clifford+T
+        // under the model stopping rule; none: on
         std::optional<bool> fine_levels;
         // finer levels on Clifford+sqrt(T): the level search; false: the fixed depth below
         bool level_search = true;
@@ -116,13 +115,8 @@ class QuickSynth {
 
     explicit QuickSynth(Settings settings);
 
-    // Stage 1 settings for the requested epsilon; `fallback` forces the fixed stopping rule.
-    // Under the model rule the stages pass it for a target with a Clifford symmetry
-    // (has_clifford_symmetry), which then runs the level search on Clifford+sqrt(T): not
-    // for the model's accuracy (the model rule fares on such targets as on Haar ones) but
-    // for speed, the level search matching its cost in 1.4-2x less time at default
-    // settings (96 targets, Dec 2026).
-    StageSettings first_stage(double epsilon, bool fallback) const;
+    // Stage 1 settings for the requested epsilon.
+    StageSettings first_stage(double epsilon) const;
 
     // Cheapest word found within epsilon of U. Throws invalid_argument (price
     // never uses T), SynthesisTimeout, or runtime_error (no stage answers).
@@ -146,7 +140,6 @@ class QuickSynth {
                                               std::optional<double> deadline,
                                               std::vector<std::pair<int, SearchLog>>& log,
                                               bool& final) const;
-    std::shared_ptr<CostBall> stopping_ball(const StageSettings& stage) const;
     std::shared_ptr<CostBall> stage_ball(double epsilon, int prefix_scale) const;
 
     Settings settings_;

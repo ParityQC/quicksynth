@@ -8,7 +8,7 @@
 // ===----------------------------------------------------------------------===//
 
 // Double-precision SU(2) helpers: unitary vectors, chord distance, element
-// matrices, epsilon-ball measure and Clifford symmetry.
+// matrices and epsilon-ball measure.
 
 #include "fixtures.hpp"
 #include "oracles.hpp"
@@ -74,48 +74,6 @@ TEST_CASE("the measure of an epsilon-ball is the window study's") {
         INFO(eps);
         CHECK(close(ball_measure(eps), mu, 1e-14, 0.0));
     }
-}
-
-TEST_CASE("diagonal and symmetric targets and their Clifford conjugates have a Clifford symmetry") {
-    for (double theta : {0.3, 1.1, 2.9}) {
-        for (char axis : {'x', 'y', 'z'})
-            CHECK(has_clifford_symmetry(unitary_of(rotation(theta, axis))));
-        // Clifford conjugate of a diagonal, with a phase
-        const Matrix D = rotation(theta, 'z');
-        CHECK(has_clifford_symmetry(unitary_of(mul(mul(mul(mul(kH, kS), D), dagger_of(kS)), kH))));
-        CHECK(has_clifford_symmetry(unitary_of(scaled(D, std::polar(1.0L, 0.7L)))));
-    }
-    // symmetric up to phase: V^T = V
-    const Matrix A = mul(mul(rotation(0.4, 'z'), rotation(0.9, 'x')), rotation(0.4, 'z'));
-    for (int i = 0; i < 4; ++i) CHECK(std::abs(transpose_of(A)[i] - A[i]) < 1e-15L);
-    CHECK(has_clifford_symmetry(unitary_of(A)));
-    for (size_t i = 58; i < 78; ++i) CHECK_FALSE(has_clifford_symmetry(calibration_targets()[i]));
-}
-
-TEST_CASE("an axis on a mirror plane gives a Clifford symmetry") {
-    // U -> C U^T C^-1 preserves cost and distance: hits come in pairs
-    struct Case {
-        double nx, ny, nz;
-        Matrix C;
-    };
-    for (const Case& k : {Case{0.3, 0.0, 0.8, kI},                 // n_y = 0: V^T = V
-                          Case{0.0, 0.6, 0.5, kZ},                 // n_x = 0
-                          Case{0.7, 0.4, 0.0, kX},                 // n_z = 0
-                          Case{0.5, 0.3, 0.5, kH},                 // |n_x| = |n_z|
-                          Case{0.6, 0.6, 0.2, kS},                 // n_x = n_y
-                          Case{0.6, -0.6, 0.2, dagger_of(kS)}}) {  // n_x = -n_y
-        INFO(k.nx, " ", k.ny, " ", k.nz);
-        const Matrix V = rotation(1.3, k.nx, k.ny, k.nz);
-        CHECK(has_clifford_symmetry(unitary_of(V)));
-        Rng rng(2);
-        for (int i = 0; i < 20; ++i) {
-            const Matrix U = haar_unitary(rng);
-            const Matrix W = mul(mul(k.C, transpose_of(U)), dagger_of(k.C));
-            CHECK(std::abs(std::abs(trace_of(mul(dagger_of(W), V))) -
-                           std::abs(trace_of(mul(dagger_of(U), V)))) < 1e-12L);
-        }
-    }
-    CHECK_FALSE(has_clifford_symmetry(unitary_of(rotation(1.3, 0.2, 0.5, 0.8))));
 }
 
 }  // namespace quicksynth::test

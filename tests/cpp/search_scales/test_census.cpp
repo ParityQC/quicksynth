@@ -8,7 +8,8 @@
 // ===----------------------------------------------------------------------===//
 
 // The census against golden_window.json (tests/fixtures/make_window.py), the integer scale
-// bound against the census, and the cumulative census against the census.
+// bound against the census, the cumulative census against the census and its cache, and
+// which prices have a census.
 
 #include "fixtures.hpp"
 #include "oracles.hpp"
@@ -118,6 +119,31 @@ TEST_CASE("the cumulative census sums the census over levels and costs") {
                     CHECK(close(count_range(counts, lo, hi, static_cast<size_t>(c)), sum, 1e-12,
                                 0.0));
                 }
+    }
+}
+
+TEST_CASE("Clifford+T ignores the price's q") {
+    const auto a = level_counts(GateSet::clifford_t(), {1, 0}, 10);
+    const auto b = level_counts(GateSet::clifford_t(), {1, 3}, 10);
+    CHECK(*a == *b);
+}
+
+TEST_CASE("a cumulative census outlives the cache") {
+    const auto held = level_counts(GateSet::sqrt_t(), {1, 3}, 8);
+    const LevelCounts want = *held;
+    for (int64_t q = 4; q < 30; ++q) level_counts(GateSet::sqrt_t(), {1, q}, 8);  // > 24 cached
+    CHECK(*held == want);
+    CHECK(*level_counts(GateSet::sqrt_t(), {1, 3}, 8) == want);
+}
+
+TEST_CASE("a price far above the catalysis price has no census") {
+    // none at sqrt(T) price 1e9 or T price 1e6; always one at the catalysis price
+    CHECK_FALSE(has_census(GateSet::sqrt_t(), Price{1, 1000000000}, 1e-3));
+    CHECK_FALSE(has_census(GateSet::clifford_t(), Price{1000000, 3}, 1e-3));
+    for (double eps : {1e-2, 1e-8, 1e-13}) {
+        INFO(eps);
+        CHECK(has_census(GateSet::sqrt_t(), Price{1, 3}, eps));
+        CHECK(has_census(GateSet::clifford_t(), Price{1, 0}, eps));
     }
 }
 

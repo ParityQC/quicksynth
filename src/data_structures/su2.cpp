@@ -142,14 +142,4 @@ double ball_measure(double epsilon) {
     return (2 * a - std::sin(2 * a)) / M_PI;
 }
 
-bool has_clifford_symmetry(const Unitary& V) {
-    // V = cos(theta/2) - i s n.sigma up to phase: Im a = -s n_z, Re b = s n_y,
-    // Im b = -s n_x. Mirror planes: n_i = 0, |n_i| = |n_j|; s = 0 lies on all.
-    constexpr double kTolerance = 1e-12;
-    const Vec4 u = su2_vector(V);
-    const double x = std::abs(u[3]), y = std::abs(u[2]), z = std::abs(u[1]);
-    const auto same = [](double a, double b) { return std::abs(a - b) <= kTolerance; };
-    return std::min({x, y, z}) <= kTolerance || same(x, y) || same(y, z) || same(x, z);
-}
-
 }  // namespace quicksynth

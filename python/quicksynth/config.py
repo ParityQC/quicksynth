@@ -57,12 +57,15 @@ class SynthesisConfig:
       saved is worth the time, at most ``extra_scales`` past the first hit;
       below ``POLICY.split_below`` the split walks a fixed number of composite
       scales. Later stages always use it.
-    - ``"model"``: a counting model of the gates within ``epsilon`` decides
-      (``search_scales/stopping_model.hpp``). The scan continues while the next
-      scale's expected saving is worth ``rate`` times its time, up to the integer
-      scale bound; the split picks the best-value prefix scale per composite scale.
-      Clifford-symmetric targets and prices in the hundreds (model too large)
-      use the fixed stopping rule."""
+    - ``"model"``: the level search on either gate set
+      (``search_scales/level_search.hpp``): a census of the gates within
+      ``epsilon`` values each scan or split level past the first answer, walked
+      while it is worth ``rate`` times its time. On Clifford+sqrt(T) this is
+      the default's search, except that it values the split after a scan answer
+      at every ``epsilon``, not only below ``POLICY.split_below``; on
+      Clifford+T it walks two levels per scale and then on to the scale bound
+      that certifies its answer while the fixed rule's rate allows. Prices in
+      the hundreds (census too large) use the fixed stopping rule."""
     fast: bool = False
     """Rate rule at ``POLICY.fast_rate`` instead of ``POLICY.rate`` magic states a
     second, in the scan and, under the fixed stopping rule, the split: on whole
@@ -85,9 +88,9 @@ class SynthesisConfig:
     the scan or split level whose expected saving most exceeds the rate times
     its predicted time, ``POLICY.fine_rate`` (``POLICY.fine_fast_rate(epsilon)``
     with ``fast``). ``None`` is on; ``False`` walks whole scales only, at
-    ``POLICY.rate`` (``POLICY.fast_rate`` with ``fast``). No effect on
-    Clifford+T. Only stages under the fixed stopping rule use finer levels: with
-    ``stopping_rule="model"`` the first stage walks whole scales."""
+    ``POLICY.rate`` (``POLICY.fast_rate`` with ``fast``). On Clifford+T only the
+    first stage under ``stopping_rule="model"`` walks finer levels, two per
+    scale."""
     rotation_path: bool = True
     """A target within ``rotation_tolerance * epsilon`` of a Clifford-equivalent
     z-rotation is first searched on the z-rotation path (stage 0,

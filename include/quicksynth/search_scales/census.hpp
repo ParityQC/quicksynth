@@ -7,9 +7,8 @@
 //
 // ===----------------------------------------------------------------------===//
 
-// Census of gates modulo phase by level and cost, in closed form over normal forms. The
-// stopping model (stopping_model.hpp) and the level gain (level_gain.hpp) turn its counts
-// into expected savings (expected_saving).
+// Census of gates modulo phase by level and cost, in closed form over normal forms. The level
+// gain (level_gain.hpp) turns its counts into expected savings (expected_saving).
 #pragma once
 
 #include "quicksynth/price_candidates/price.hpp"
@@ -25,9 +24,9 @@
 
 namespace quicksynth {
 
-// Scales past the scan's first that the census models hold (the stopping model's groups).
-// Far beyond any point budget (work grows 256x per scale on Clifford+sqrt(T), 16x on
-// Clifford+T), plus room for the split's prefix scale and +2 offset.
+// Scales past the scan's first that the level gain's census holds. Far beyond any point
+// budget (work grows 256x per scale on Clifford+sqrt(T), 16x on Clifford+T), plus room for
+// the split's prefix scale.
 int model_span(const GateSet& gateset);
 
 // Delta-adic exponent a syllable of `type` (0: T, 1: Q) adds to a normal form.
@@ -44,8 +43,8 @@ int64_t census_cost_cap(const GateSet& gateset, const Price& price, int max_scal
 constexpr int64_t kMaxCensusCosts = 1 << 14;
 
 // Whether the census to model_span scales past `start`, or past epsilon's first scale, has
-// a cost cap of at most kMaxCensusCosts. The model rule and the level search need it;
-// without it QuickSynth uses the fixed stopping rule and skips the model's prefix sets.
+// a cost cap of at most kMaxCensusCosts. The level search needs it; without it QuickSynth
+// uses the fixed stopping rule.
 bool has_census(const GateSet& gateset, const Price& price, int start);
 bool has_census(const GateSet& gateset, const Price& price, double epsilon);
 

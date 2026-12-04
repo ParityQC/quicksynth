@@ -7,8 +7,9 @@
 #
 #  ===----------------------------------------------------------------------===//
 
-"""Model stopping rule through the one-call API: price check, fallback, default, split
-log and worker independence. Unit tests: tests/cpp/search_scales/test_stopping_rule.cpp.
+"""Model stopping rule through the one-call API: price check, a price without a census,
+default, the level search on both gate sets and worker independence. Unit tests:
+tests/cpp/test_policy.cpp and tests/cpp/search_scales/test_level_search.cpp.
 """
 
 from __future__ import annotations
@@ -50,20 +51,13 @@ def test_the_model_stopping_rule_refuses_a_t_price_above_two_q() -> None:
         sq.synthesise(np.eye(2), 1e-3, t_cost=3, q_cost=1, stopping_rule="model")
 
 
-# --- the fallback ---------------------------------------------------------------------
+# --- the census -----------------------------------------------------------------------
 
 
-def test_a_fallback_target_synthesises_as_under_the_fixed_stopping_rule() -> None:
-    V = _rotation(0.7, (0.0, 0.6, 0.5))
-    runs = [sq.synthesise(V, 1e-4, stopping_rule=w) for w in ("fixed", "model")]
-    assert runs[0].word == runs[1].word
-    assert _walks(runs[0], points=True) == _walks(runs[1], points=True)
-
-
-def test_a_price_without_a_model_synthesises_as_under_the_fixed_stopping_rule(
+def test_a_price_without_a_census_synthesises_as_under_the_fixed_stopping_rule(
     calibration_targets: list[np.ndarray],
 ) -> None:
-    # model tables would need over 1e10 costs per scale at this price
+    # the census would need over 1e10 costs per scale at this price
     V = calibration_targets[2]
     runs = [
         sq.synthesise(V, 1e-4, q_cost=10**9, stopping_rule=w)
@@ -84,20 +78,30 @@ def test_fixed_is_the_default_and_unknown_stopping_rules_raise() -> None:
         sq.SynthesisConfig(stopping_rule="adaptive")  # type: ignore[arg-type]
 
 
-def test_combined_model_stopping_rule_logs_the_split(
+def test_below_split_below_the_model_rule_is_the_sqrt_t_default_search(
+    calibration_targets: list[np.ndarray],
+) -> None:
+    # above it the model rule also splits after the scan's answer
+    V = _rotation(0.7, (0.0, 0.6, 0.5))
+    for U in (V, calibration_targets[1]):
+        runs = [sq.synthesise(U, 1e-6, stopping_rule=w) for w in ("fixed", "model")]
+        assert runs[0].word == runs[1].word
+        assert _walks(runs[0], points=True) == _walks(runs[1], points=True)
+
+
+def test_on_clifford_t_the_model_stopping_rule_walks_finer_levels(
     calibration_targets: list[np.ndarray],
 ) -> None:
     V = calibration_targets[1]
-    r = sq.synthesise(V, 1e-4, stopping_rule="model")
-    fixed = sq.synthesise(V, 1e-4, stopping_rule="fixed")
-    assert r.distance <= 1e-4 and r.cost <= fixed.cost
-    searches = {e["search"] for e in r.log}
-    assert "scan" in searches and all(e["stage"] == 1 for e in r.log)
-    for e in r.log:
-        if e["search"] == "split":
-            assert e["prefix_scale"] in (2, 3) and e["scale"] > max(
-                x["scale"] for x in r.log if x["search"] == "scan"
-            )
+    r = sq.synthesise(V, 1e-4, gateset="clifford_t", stopping_rule="model")
+    fixed = sq.synthesise(V, 1e-4, gateset="clifford_t", stopping_rule="fixed")
+    assert r.distance <= 1e-4 and r.n_q == 0
+    if r.certified and fixed.certified:
+        assert r.cost == fixed.cost
+    scans = [e for e in r.log if e["search"] == "scan"]
+    assert scans and all(e["stage"] == 1 for e in r.log)
+    assert any("sub" in e for e in scans)
+    assert not any("sub" in e for e in fixed.log)
     # log is not serialised
     assert "log" not in r.as_dict()
 
