@@ -117,6 +117,11 @@ class QuickSynth {
     explicit QuickSynth(Settings settings);
 
     // Stage 1 settings for the requested epsilon; `fallback` forces the fixed stopping rule.
+    // Under the model rule the stages pass it for a target with a Clifford symmetry
+    // (has_clifford_symmetry), which then runs the level search on Clifford+sqrt(T): not
+    // for the model's accuracy (the model rule fares on such targets as on Haar ones) but
+    // for speed, the level search matching its cost in 1.4-2x less time at default
+    // settings (96 targets, Dec 2026).
     StageSettings first_stage(double epsilon, bool fallback) const;
 
     // Cheapest word found within epsilon of U. Throws invalid_argument (price

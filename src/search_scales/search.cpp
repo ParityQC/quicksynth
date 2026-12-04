@@ -9,6 +9,7 @@
 
 #include "quicksynth/search_scales/search.hpp"
 
+#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/search_scales/fixed_rule.hpp"
 #include "quicksynth/search_scales/level_search.hpp"
 #include "quicksynth/search_scales/model_rule.hpp"
@@ -66,11 +67,11 @@ Search::Search(SearchSettings settings, const Unitary& V, ScanProgress progress)
                        Enumerator::Settings{}),
       pricer_(Pricer::for_gateset(settings_.gateset, settings_.price)) {
     // the model rule and the level search price their walks with the census
-    if (!has_stopping_model(settings_.gateset, settings_.price, scan_enumerator_.first_scale()))
+    if (!has_census(settings_.gateset, settings_.price, scan_enumerator_.first_scale()))
         settings_.rule = SearchRule::fixed;
     if (settings_.rule == SearchRule::model)
-        model_ = stopping_model(settings_.gateset, settings_.price, settings_.epsilon,
-                                scan_enumerator_.first_scale());
+        model_.emplace(settings_.gateset, settings_.price, settings_.epsilon,
+                       scan_enumerator_.first_scale());
     prepare_split();
 }
 

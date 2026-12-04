@@ -11,10 +11,12 @@
 
 #include "quicksynth/synthesise_rotation/diagonal_form.hpp"
 #include "quicksynth/synthesise_rotation/rotation_search.hpp"
+#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/exact_synthesis/descent.hpp"
 #include "quicksynth/exact_synthesis/normal_form.hpp"
 #include "quicksynth/data_structures/distance.hpp"
 #include "quicksynth/data_structures/prefix_sets.hpp"
+#include "quicksynth/data_structures/su2.hpp"
 #include "quicksynth/support/clock.hpp"
 #include "quicksynth/support/host.hpp"
 #include "quicksynth/support/lru.hpp"
@@ -135,7 +137,7 @@ StageSettings QuickSynth::first_stage(double epsilon, bool fallback) const {
     if (s.point_budget) out.scan.point_budget = *s.point_budget;
     // model stopping rule only if the price has a model at the search target
     out.scan.stopping_rule = s.stopping_rule == StoppingRule::model && !fallback &&
-                                     has_stopping_model(s.gateset, price_, epsilon - kEpsilonMargin)
+                                     has_census(s.gateset, price_, epsilon - kEpsilonMargin)
                                  ? StoppingRule::model
                                  : StoppingRule::fixed;
     // Split settings follow the requested epsilon, not the search target: at
@@ -292,7 +294,7 @@ std::optional<Synthesised> QuickSynth::cheaper_than(const Unitary& U, double eps
         if (found && found->cost.value < cost) return found;
         if (found) return std::nullopt;  // final on Clifford+T
     }
-    const bool fallback = s.stopping_rule == StoppingRule::model && stopping_fallback(U);
+    const bool fallback = s.stopping_rule == StoppingRule::model && has_clifford_symmetry(U);
     const std::vector<Stage> all = stages(epsilon, first_stage(epsilon, fallback));
     const double target = epsilon - kEpsilonMargin;
     for (size_t i = 1; i <= all.size(); ++i) {
@@ -340,8 +342,8 @@ Synthesised QuickSynth::search(const Unitary& U, double epsilon) const {
         throw std::invalid_argument(
             "t_cost exceeds two sqrt(T) gates, so T is never used; set t_cost <= 2 * q_cost");
     const double target = epsilon - kEpsilonMargin;
-    // targets with a Clifford symmetry run stage 1 under the fixed rule (stopping_fallback)
-    const bool fallback = s.stopping_rule == StoppingRule::model && stopping_fallback(U);
+    // a target with a Clifford symmetry leaves the model rule in stage 1 (first_stage)
+    const bool fallback = s.stopping_rule == StoppingRule::model && has_clifford_symmetry(U);
     const std::vector<Stage> all = stages(epsilon, first_stage(epsilon, fallback));
     const size_t n = all.size();
     Synthesised out;

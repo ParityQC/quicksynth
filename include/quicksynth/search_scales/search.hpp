@@ -60,7 +60,7 @@ struct SearchSettings {
     GateSet gateset = GateSet::sqrt_t();
     Price price;
     int threads = 1;
-    // model and levels: require has_stopping_model(gateset, price, epsilon), else the fixed rule
+    // model and levels: require has_census(gateset, price, epsilon), else the fixed rule
     SearchRule rule = SearchRule::fixed;
     int levels = 1;  // levels per scale; 1: whole scales
     // cost to beat: the scan and the split stop where the scale bound reaches it
@@ -135,7 +135,7 @@ class Search {
     // The scan's enumerator: its estimates, region and first scale.
     const Enumerator& lattice() const { return scan_enumerator_; }
     // The model rule's model; null under the other rules.
-    const StoppingModel* model() const { return model_.get(); }
+    const StoppingModel* model() const { return model_ ? &*model_ : nullptr; }
     // The first level that can hold an element within epsilon.
     int first_level() const;
 
@@ -198,7 +198,7 @@ class Search {
     ScanProgress progress_;
     Enumerator scan_enumerator_;
     std::optional<Enumerator> split_enumerator_;  // with prefix sets
-    std::shared_ptr<const StoppingModel> model_;
+    std::optional<StoppingModel> model_;
     Pricer pricer_;
     std::vector<std::optional<Remainders>> remainders_;
     std::vector<SearchLog> log_;

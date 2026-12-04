@@ -8,7 +8,7 @@
 // ===----------------------------------------------------------------------===//
 
 // The model stopping rule's model and coverage against golden_window.json
-// (tests/fixtures/make_window.py), and its fallback targets.
+// (tests/fixtures/make_window.py).
 
 #include "fixtures.hpp"
 #include "oracles.hpp"
@@ -25,7 +25,6 @@
 #include <functional>
 #include <initializer_list>
 #include <limits>
-#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -38,10 +37,10 @@ namespace {
 
 GateSet gateset_of(int step) { return step == 1 ? GateSet::sqrt_t() : GateSet::clifford_t(); }
 
-// Shared model for a setting at the scan's first scale.
-std::shared_ptr<const StoppingModel> model_of(int step, int64_t t, int64_t q, double eps) {
+// The model for a setting at the scan's first scale.
+StoppingModel model_of(int step, int64_t t, int64_t q, double eps) {
     const GateSet g = gateset_of(step);
-    return stopping_model(g, {t, q}, eps, SearchRegion(eps, g).first_scale());
+    return StoppingModel(g, {t, q}, eps, SearchRegion(eps, g).first_scale());
 }
 
 // Seconds of scale start + i; infinite if absent.
@@ -73,43 +72,41 @@ TEST_CASE("the model equals the reference on a grid") {
     for (const json& s : golden("window")["settings"]) {
         INFO(s["step"].get<int>(), " ", s["t"].get<int>(), ",", s["q"].get<int>(), " ",
              number(s["epsilon"]));
-        const auto m = model_of(s["step"], s["t"], s["q"], number(s["epsilon"]));
-        CHECK(m->start() == s["start"]);
-        CHECK(close(m->mu(), number(s["mu"]), 1e-14));
-        const auto sec = timer(*m, seconds_of(s["seconds"]));
+        const StoppingModel m = model_of(s["step"], s["t"], s["q"], number(s["epsilon"]));
+        CHECK(m.start() == s["start"]);
+        CHECK(close(m.mu(), number(s["mu"]), 1e-14));
+        const auto sec = timer(m, seconds_of(s["seconds"]));
         const double rate = number(s["rate"]);
         for (const json& g : s["grid"]) {
             INFO(g.dump());
             const int K = g["K"];
             const int64_t b = g["b"];
-            CHECK(close(m->saving(K, b), number(g["saving"])));
+            CHECK(close(m.saving(K, b), number(g["saving"])));
             // the one-step test: walk group K+1 where its saving exceeds the rate times its time
-            CHECK((m->saving(K, b) > rate * sec(K + 1)) == (number(g["one_step"]) > 0));
+            CHECK((m.saving(K, b) > rate * sec(K + 1)) == (number(g["one_step"]) > 0));
         }
         for (const json& sp : s["split"])
-            CHECK(close(m->split_saving(sp["Kc"], phi_of(sp["phi"]), sp["b"], sp["L"]),
+            CHECK(close(m.split_saving(sp["Kc"], phi_of(sp["phi"]), sp["b"], sp["L"]),
                         number(sp["saving"])));
     }
 }
 
 TEST_CASE("a split of complete coverage is valued as complete enumeration") {
-    const auto m = model_of(1, 1, 3, 1e-4);
-    for (int L = m->start(); L < m->start() + 4; ++L) {
+    const StoppingModel m = model_of(1, 1, 3, 1e-4);
+    for (int L = m.start(); L < m.start() + 4; ++L) {
         const int Kc = L + 1;
         for (int64_t b = 0; b < 60; b += 5) {
             INFO(L, " ", b);
             // phi = (1, 0, 0): next group only
-            CHECK(close(m->split_saving(Kc, {1.0, 0.0, 0.0}, b, L), m->saving(L, b)));
-            CHECK(close(m->split_p_cheaper(Kc, {1.0, 0.0, 0.0}, b, L),
-                        -std::expm1(-m->mean_hits_below(Kc - m->start())[static_cast<size_t>(b)])));
+            CHECK(close(m.split_saving(Kc, {1.0, 0.0, 0.0}, b, L), m.saving(L, b)));
+            CHECK(close(m.split_p_cheaper(Kc, {1.0, 0.0, 0.0}, b, L),
+                        -std::expm1(-m.mean_hits(Kc - m.start(), b - 1))));
             // phi = 1 two composites on: both groups in full
-            const std::vector<double>& one = m->mean_hits_below(Kc - m->start());
-            const std::vector<double>& two = m->mean_hits_below(Kc + 1 - m->start());
             long double want = 0;
-            for (int64_t c = 1; c <= b; ++c)
-                want += -std::expm1(-(static_cast<long double>(one[static_cast<size_t>(c)]) +
-                                      two[static_cast<size_t>(c)]));
-            CHECK(close(m->split_saving(Kc + 1, {1.0, 1.0, 1.0}, b, L), static_cast<double>(want)));
+            for (int64_t c = 0; c < b; ++c)
+                want += -std::expm1(-(static_cast<long double>(m.mean_hits(Kc - m.start(), c)) +
+                                      m.mean_hits(Kc + 1 - m.start(), c)));
+            CHECK(close(m.split_saving(Kc + 1, {1.0, 1.0, 1.0}, b, L), static_cast<double>(want)));
         }
     }
 }
@@ -141,64 +138,17 @@ TEST_CASE("the Clifford+T coverage is offset zero for its sets") {
           split_coverage(GateSet::sqrt_t(), {5, 7}, 3, 1));
 }
 
-TEST_CASE("the model is built once per setting and outlives the cache") {
-    const auto a = model_of(1, 1, 3, 2e-4), b = model_of(1, 1, 3, 2e-4);
-    CHECK(a == b);
-    CHECK(model_of(1, 1, 3, 3e-4)->mu() != a->mu());
-    const auto held = model_of(1, 1, 3, 1.23e-4);
+TEST_CASE("a model outlives the census cache") {
+    const StoppingModel held = model_of(1, 1, 3, 1.23e-4);
     std::vector<double> want;
-    for (int64_t c = 0; c < 60; c += 7) want.push_back(held->saving(held->start(), c));
-    for (int i = 0; i < 40; ++i) model_of(1, 1, 3, 1e-4 * (1 + i / 100.0));  // > 32 cached
-    const auto again = model_of(1, 1, 3, 1.23e-4);
+    for (int64_t c = 0; c < 60; c += 7) want.push_back(held.saving(held.start(), c));
+    for (int64_t q = 4; q < 34; ++q) model_of(1, 1, q, 1.23e-4);  // > 24 censuses cached
+    const StoppingModel again = model_of(1, 1, 3, 1.23e-4);
     for (size_t i = 0; i < want.size(); ++i) {
         const int64_t c = static_cast<int64_t>(7 * i);
-        CHECK(held->saving(held->start(), c) == want[i]);
-        CHECK(again->saving(again->start(), c) == want[i]);
+        CHECK(held.saving(held.start(), c) == want[i]);
+        CHECK(again.saving(again.start(), c) == want[i]);
     }
-}
-
-// --- fallback -------------------------------------------------------------------------
-
-TEST_CASE("the model falls back on targets with a stabiliser") {
-    for (double theta : {0.3, 1.1, 2.9}) {
-        for (char axis : {'x', 'y', 'z'})
-            CHECK(stopping_fallback(unitary_of(rotation(theta, axis))));
-        // Clifford conjugate of a diagonal, with a phase
-        const Matrix D = rotation(theta, 'z');
-        CHECK(stopping_fallback(unitary_of(mul(mul(mul(mul(kH, kS), D), dagger_of(kS)), kH))));
-        CHECK(stopping_fallback(unitary_of(scaled(D, std::polar(1.0L, 0.7L)))));
-    }
-    // symmetric up to phase: V^T = V
-    const Matrix A = mul(mul(rotation(0.4, 'z'), rotation(0.9, 'x')), rotation(0.4, 'z'));
-    for (int i = 0; i < 4; ++i) CHECK(std::abs(transpose_of(A)[i] - A[i]) < 1e-15L);
-    CHECK(stopping_fallback(unitary_of(A)));
-    for (size_t i = 58; i < 78; ++i) CHECK_FALSE(stopping_fallback(calibration_targets()[i]));
-}
-
-TEST_CASE("the model falls back on an axis on a mirror plane") {
-    // U -> C U^T C^-1 preserves cost and distance: hits come in pairs
-    struct Case {
-        double nx, ny, nz;
-        Matrix C;
-    };
-    for (const Case& k : {Case{0.3, 0.0, 0.8, kI},                 // n_y = 0: V^T = V
-                          Case{0.0, 0.6, 0.5, kZ},                 // n_x = 0
-                          Case{0.7, 0.4, 0.0, kX},                 // n_z = 0
-                          Case{0.5, 0.3, 0.5, kH},                 // |n_x| = |n_z|
-                          Case{0.6, 0.6, 0.2, kS},                 // n_x = n_y
-                          Case{0.6, -0.6, 0.2, dagger_of(kS)}}) {  // n_x = -n_y
-        INFO(k.nx, " ", k.ny, " ", k.nz);
-        const Matrix V = rotation(1.3, k.nx, k.ny, k.nz);
-        CHECK(stopping_fallback(unitary_of(V)));
-        Rng rng(2);
-        for (int i = 0; i < 20; ++i) {
-            const Matrix U = haar_unitary(rng);
-            const Matrix W = mul(mul(k.C, transpose_of(U)), dagger_of(k.C));
-            CHECK(std::abs(std::abs(trace_of(mul(dagger_of(W), V))) -
-                           std::abs(trace_of(mul(dagger_of(U), V)))) < 1e-12L);
-        }
-    }
-    CHECK_FALSE(stopping_fallback(unitary_of(rotation(1.3, 0.2, 0.5, 0.8))));
 }
 
 }  // namespace quicksynth::test

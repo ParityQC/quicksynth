@@ -11,6 +11,7 @@
 // levels of the scan and the split, and the rates that price their time.
 #pragma once
 
+#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/price_candidates/price.hpp"
 #include "quicksynth/data_structures/gate_set.hpp"
 #include "quicksynth/data_structures/prefix_sets.hpp"
@@ -57,7 +58,7 @@ constexpr double kCensusSplitRateDivisor = 4.0;
 class CensusGain {
   public:
     // Levels up to L (start + model span), start the scan's first scale; requires
-    // has_stopping_model(gateset, price, start). `split`: the split's prefix set,
+    // has_census(gateset, price, start). `split`: the split's prefix set,
     // null for none.
     CensusGain(const GateSet& gateset, const Price& price, double epsilon, int start,
                const PrefixSet* split = nullptr);
@@ -71,7 +72,6 @@ class CensusGain {
     LevelRates rates(double rate) const { return {rate, rate / kCensusSplitRateDivisor}; }
 
   private:
-    using Counts = std::vector<std::vector<double>>;  // [l][c], cumulative
     struct Prefix {
         int64_t cost;
         int shift;                  // W(P) = level(U) - level(R)
@@ -82,11 +82,10 @@ class CensusGain {
     double intensity(int lo, int hi, size_t c) const;
     // mu x gates P R of cost <= c that `p` reaches first, R of levels (lo, hi]
     double reached(const Prefix& p, int lo, int hi, size_t c) const;
-    template <class Intensity>
-    double saving(int64_t best, const Intensity& at) const;
-    std::shared_ptr<const Counts> counts_;
+    int64_t cost_cap() const { return static_cast<int64_t>(counts_->front().size()) - 1; }
+    std::shared_ptr<const LevelCounts> counts_;  // level_counts
     // the remainders' census, by first syllable T, Q
-    std::array<std::shared_ptr<const Counts>, 2> remainder_counts_;
+    std::array<std::shared_ptr<const LevelCounts>, 2> remainder_counts_;
     std::vector<Prefix> prefixes_;
     int offset_ = 0;  // L k: composite level - remainder level
     double mu_;

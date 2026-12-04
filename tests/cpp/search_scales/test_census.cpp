@@ -8,7 +8,7 @@
 // ===----------------------------------------------------------------------===//
 
 // The census against golden_window.json (tests/fixtures/make_window.py), the integer scale
-// bound against the census, and the census by level against the census by scale.
+// bound against the census, and the cumulative census against the census.
 
 #include "fixtures.hpp"
 #include "oracles.hpp"
@@ -31,19 +31,29 @@ namespace {
 
 GateSet gateset_of(int step) { return step == 1 ? GateSet::sqrt_t() : GateSet::clifford_t(); }
 
+// N(K, c) by scale: the census's levels L(K - 1) + 1..L K, level 0 for K = 0.
+double scale_count(const GateSet& g, const Census& census, int K, int64_t c) {
+    if (K == 0) return census.count(0, c);
+    const int L = levels_per_scale(g);
+    double sum = 0.0;
+    for (int l = L * (K - 1) + 1; l <= L * K; ++l) sum += census.count(l, c);
+    return sum;
+}
+
 }  // namespace
 
 TEST_CASE("the census equals the reference on the overlap") {
     for (const json& ref : golden("window")["census"]) {
         INFO(ref["step"].get<int>(), " ", ref["t"].get<int>(), ",", ref["q"].get<int>());
         const json& N = ref["N"];
-        const Census census(gateset_of(ref["step"]), {ref["t"], ref["q"]},
-                            static_cast<int>(N.size()) - 1);
+        const GateSet g = gateset_of(ref["step"]);
+        const Census census(g, {ref["t"], ref["q"]}, static_cast<int>(N.size()) - 1);
         const size_t width = std::min<size_t>(N[0].size(), census.cost_cap() + 1);
         for (size_t K = 0; K < N.size(); ++K)
             for (size_t c = 0; c < width; ++c) {
                 const double exact = number(N[K][c]);
-                const double ours = census.count(static_cast<int>(K), static_cast<int64_t>(c));
+                const double ours =
+                    scale_count(g, census, static_cast<int>(K), static_cast<int64_t>(c));
                 if (exact < 0x1p53)
                     CHECK(ours == exact);
                 else
@@ -65,7 +75,7 @@ TEST_CASE("the integer bound is the census minimum") {
         std::vector<int64_t> least;
         for (int K = 0; K <= kmax; ++K) {
             int64_t c = 0;
-            while (census.count(K, c) == 0) ++c;
+            while (scale_count(g, census, K, c) == 0) ++c;
             least.push_back(c);
         }
         for (int K = 0; K < kmax - 6; ++K)
@@ -78,14 +88,14 @@ TEST_CASE("a T price above two q counts as two q") {
     // QQ = T, so (3, 1) acts as (2, 1)
     const Census a(GateSet::sqrt_t(), {3, 1}, 14), b(GateSet::sqrt_t(), {2, 1}, 14);
     REQUIRE(a.cost_cap() == b.cost_cap());
-    for (int K = 0; K <= 14; ++K)
-        for (int64_t c = 0; c <= a.cost_cap(); ++c) CHECK(a.count(K, c) == b.count(K, c));
+    for (int l = 0; l < a.levels(); ++l)
+        for (int64_t c = 0; c <= a.cost_cap(); ++c) CHECK(a.count(l, c) == b.count(l, c));
     for (int K = 0; K < 20; ++K)
         CHECK(integer_scale_bound(GateSet::sqrt_t(), {3, 1}, K) ==
               integer_scale_bound(GateSet::sqrt_t(), {2, 1}, K));
 }
 
-TEST_CASE("the census by level sums to the census by scale") {
+TEST_CASE("the cumulative census sums the census over levels and costs") {
     // no structured bindings: INFO's lambda cannot capture them in C++17 (Clang)
     for (const auto& entry :
          {std::pair{GateSet::sqrt_t(), Price{1, 3}}, std::pair{GateSet::sqrt_t(), Price{2, 3}},
@@ -94,19 +104,20 @@ TEST_CASE("the census by level sums to the census by scale") {
         const Price& price = entry.second;
         INFO(g.name(), " ", price.t, ",", price.q);
         const int kmax = 6;
-        const int L = levels_per_scale(g);
-        const Census scales(g, price, kmax);
-        const Census levels(g, price, kmax, CensusDepth::level);
-        REQUIRE(levels.depths() == L * kmax + 1);
-        CHECK(levels.cost_cap() == scales.cost_cap());
-        for (int64_t c = 0; c <= scales.cost_cap(); ++c) {
-            CHECK(levels.count(0, c) == scales.count(0, c));
-            for (int K = 1; K <= kmax; ++K) {
-                double sum = 0.0;
-                for (int l = L * (K - 1) + 1; l <= L * K; ++l) sum += levels.count(l, c);
-                CHECK(close(sum, scales.count(K, c), 1e-12, 0.0));
-            }
-        }
+        const Census census(g, price, kmax);
+        REQUIRE(census.levels() == levels_per_scale(g) * kmax + 1);
+        const LevelCounts& counts = *level_counts(g, price, kmax);
+        REQUIRE(counts.size() == static_cast<size_t>(census.levels()));
+        REQUIRE(counts[0].size() == static_cast<size_t>(census.cost_cap()) + 1);
+        for (int hi = 0; hi < census.levels(); ++hi)
+            for (int lo = -1; lo < hi; lo += 3)
+                for (int64_t c = 0; c <= census.cost_cap(); c += 2) {
+                    double sum = 0.0;
+                    for (int l = lo + 1; l <= hi; ++l)
+                        for (int64_t d = 0; d <= c; ++d) sum += census.count(l, d);
+                    CHECK(close(count_range(counts, lo, hi, static_cast<size_t>(c)), sum, 1e-12,
+                                0.0));
+                }
     }
 }
 

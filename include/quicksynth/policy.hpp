@@ -115,7 +115,7 @@ struct StageSettings {
         // fixed rule: estimated points per second; none: reference_throughput.
         // The model rule uses time_model instead.
         std::optional<double> throughput;
-        // model: the model rule where the price has a model (has_stopping_model)
+        // model: the model rule where the price has a census (has_census)
         StoppingRule stopping_rule = StoppingRule::fixed;
         // fixed rule: walk finer levels (SearchRegion::first_level), L per scale
         bool fine_levels = false;

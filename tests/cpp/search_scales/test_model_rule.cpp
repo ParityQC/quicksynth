@@ -15,6 +15,7 @@
 #include "search_scales/replay.hpp"
 
 #include "quicksynth/policy.hpp"
+#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/search_scales/model_rule.hpp"
 #include "quicksynth/search_scales/scale_bound.hpp"
 #include "quicksynth/search_scales/search.hpp"
@@ -26,7 +27,6 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
-#include <memory>
 #include <optional>
 #include <set>
 #include <utility>
@@ -38,10 +38,10 @@ namespace {
 
 GateSet gateset_of(int step) { return step == 1 ? GateSet::sqrt_t() : GateSet::clifford_t(); }
 
-// Shared model for a setting at the scan's first scale.
-std::shared_ptr<const StoppingModel> model_of(int step, int64_t t, int64_t q, double eps) {
+// The model for a setting at the scan's first scale.
+StoppingModel model_of(int step, int64_t t, int64_t q, double eps) {
     const GateSet g = gateset_of(step);
-    return stopping_model(g, {t, q}, eps, SearchRegion(eps, g).first_scale());
+    return StoppingModel(g, {t, q}, eps, SearchRegion(eps, g).first_scale());
 }
 
 StageSettings stage_with(const GateSet& g, const Price& price, StoppingRule stopping_rule,
@@ -80,12 +80,12 @@ TEST_CASE("the fixed and the model rule scan to the integer bound") {
 }
 
 TEST_CASE("Clifford+T ignores the price's q") {
-    const auto a = model_of(2, 1, 0, 1e-3), b = model_of(2, 1, 3, 1e-3);
-    CHECK(a->start() == b->start());
-    CHECK(a->groups() == b->groups());
-    CHECK(a->cost_cap() == b->cost_cap());
-    for (int K = a->start(); K < a->start() + 5; ++K)
-        for (int64_t c = 0; c < 40; c += 3) CHECK(a->saving(K, c) == b->saving(K, c));
+    const StoppingModel a = model_of(2, 1, 0, 1e-3), b = model_of(2, 1, 3, 1e-3);
+    CHECK(a.start() == b.start());
+    CHECK(a.groups() == b.groups());
+    CHECK(a.cost_cap() == b.cost_cap());
+    for (int K = a.start(); K < a.start() + 5; ++K)
+        for (int64_t c = 0; c < 40; c += 3) CHECK(a.saving(K, c) == b.saving(K, c));
     const Unitary& V = calibration_targets()[57];
     std::set<std::optional<int64_t>> costs;
     for (int64_t q : {0, 3})
@@ -102,18 +102,14 @@ TEST_CASE("the scan's own default is the fixed stopping rule") {
 }
 
 TEST_CASE("a price beyond the model's cost cap runs the fixed stopping rule") {
-    // no model at sqrt(T) price 1e9 or T price 1e6; always one at the catalysis
+    // no census at sqrt(T) price 1e9 or T price 1e6; always one at the catalysis
     // price
-    CHECK(model_of(1, 1, 1000000000, 1e-3) == nullptr);
-    CHECK(model_of(2, 1000000, 3, 1e-3) == nullptr);
-    CHECK_FALSE(has_stopping_model(GateSet::sqrt_t(), Price{1, 1000000000}, 1e-3));
-    CHECK_FALSE(has_stopping_model(GateSet::clifford_t(), Price{1000000, 3}, 1e-3));
+    CHECK_FALSE(has_census(GateSet::sqrt_t(), Price{1, 1000000000}, 1e-3));
+    CHECK_FALSE(has_census(GateSet::clifford_t(), Price{1000000, 3}, 1e-3));
     for (double eps : {1e-2, 1e-8, 1e-13}) {
         INFO(eps);
-        const auto m = model_of(1, 1, 3, eps);
-        REQUIRE(m != nullptr);
-        CHECK(has_stopping_model(GateSet::sqrt_t(), Price{1, 3}, eps));
-        CHECK(m->cost_cap() <= kMaxModelCosts);
+        CHECK(has_census(GateSet::sqrt_t(), Price{1, 3}, eps));
+        CHECK(model_of(1, 1, 3, eps).cost_cap() <= kMaxCensusCosts);
     }
     const Unitary& V = calibration_targets()[78];
     for (const GateSet& g : {GateSet::sqrt_t(), GateSet::clifford_t()}) {

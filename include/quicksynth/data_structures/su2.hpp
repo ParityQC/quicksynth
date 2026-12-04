@@ -72,4 +72,11 @@ Unitary matmul(const Unitary& A, const Unitary& B);
 // radius asin(epsilon) on S^3.
 double ball_measure(double epsilon);
 
+// Whether V has a Clifford symmetry: fixed by a nontrivial U -> C U C^-1 or
+// U -> C U^T C^-1 (C Clifford), so its epsilon-ball holds multi-gate orbits.
+// Detected as an axis n on an octahedral mirror plane (a zero component or two
+// equal magnitudes). Covers diagonal V, symmetric V (n_y = 0), and their
+// Clifford conjugates.
+bool has_clifford_symmetry(const Unitary& V);
+
 }  // namespace quicksynth

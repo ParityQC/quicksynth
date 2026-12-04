@@ -9,6 +9,7 @@
 
 #include "quicksynth/policy.hpp"
 
+#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/search_scales/fixed_rule.hpp"
 #include "quicksynth/search_scales/stopping_model.hpp"
 #include "quicksynth/search_scales/time_model.hpp"
@@ -40,7 +41,7 @@ namespace {
 // Whether `stage` runs the model rule at `epsilon`: asked for, and the price has a model.
 bool model_rule(const StageSettings& stage, double epsilon) {
     return stage.scan.stopping_rule == StoppingRule::model &&
-           has_stopping_model(stage.gateset, stage.price, epsilon);
+           has_census(stage.gateset, stage.price, epsilon);
 }
 
 }  // namespace

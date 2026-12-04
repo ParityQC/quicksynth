@@ -9,12 +9,15 @@
 
 #include "quicksynth/search_scales/census.hpp"
 
-#include "quicksynth/enumerate_lattice/search_region.hpp"
 #include "quicksynth/search_scales/scale_bound.hpp"
+#include "quicksynth/enumerate_lattice/search_region.hpp"
+#include "quicksynth/support/lru.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 #include <stdexcept>
+#include <tuple>
 
 namespace quicksynth {
 
@@ -46,19 +49,26 @@ int64_t census_cost_cap(const GateSet& gateset, const Price& price, int max_scal
     return std::max<int64_t>(t * (2 * max_scale + 4), (price.q * (4 * max_scale + 8) + 2) / 3) + 2;
 }
 
-Census::Census(const GateSet& gateset, const Price& price, int max_scale, CensusDepth depth,
+bool has_census(const GateSet& gateset, const Price& price, int start) {
+    return census_cost_cap(gateset, price, start + model_span(gateset)) <= kMaxCensusCosts;
+}
+
+bool has_census(const GateSet& gateset, const Price& price, double epsilon) {
+    return has_census(gateset, price, SearchRegion(epsilon, gateset).first_scale());
+}
+
+Census::Census(const GateSet& gateset, const Price& price, int max_scale,
                std::optional<int> first_syllable)
     : sqrt_t_(gateset.step == 1),
       t_(t_syllable_cost(gateset, price)),
       q_(sqrt_t_ ? price.q : 0),
-      levels_per_depth_(depth == CensusDepth::level ? 1 : levels_per_scale(gateset)),
       first_syllable_(first_syllable),
       max_scale_(max_scale),
-      depths_(levels_per_scale(gateset) * max_scale / levels_per_depth_ + 1),
+      levels_(levels_per_scale(gateset) * max_scale + 1),
       cost_cap_(census_cost_cap(gateset, price, max_scale)) {
     if (price.t < 1 || (sqrt_t_ && price.q < 1) || max_scale < 1)
         throw std::invalid_argument("census: a positive price and max_scale");
-    counts_.assign(static_cast<size_t>(depths_) * columns(), 0.0);
+    counts_.assign(static_cast<size_t>(levels_) * columns(), 0.0);
     // 24 Cliffords: 8 in <S, X> at exponent 0, 16 at scale 1
     if (!first_syllable_) {
         add(0, 0, 8);
@@ -69,9 +79,8 @@ Census::Census(const GateSet& gateset, const Price& price, int max_scale, Census
 
 void Census::add(int exponent, int64_t cost, double forms) {
     if (forms == 0.0) return;
-    // the first depth that holds the exponent: the exponent itself by level, its scale by scale
-    const int depth = (exponent + levels_per_depth_ - 1) / levels_per_depth_;
-    if (depth < depths_) counts_[index(depth, cost)] += forms;
+    // the first level that holds the gate is its exponent
+    if (exponent < levels_) counts_[index(exponent, cost)] += forms;
 }
 
 void Census::add_normal_forms() {
@@ -120,6 +129,38 @@ void Census::add_forms_with(int n, int n_q, const std::vector<double>& binomials
                 }
         }
     }
+}
+
+std::shared_ptr<const LevelCounts> level_counts(const GateSet& gateset, const Price& price,
+                                                int max_scale, std::optional<int> first_syllable) {
+    using Key = std::tuple<int, int64_t, int64_t, int, int>;
+    static std::mutex mutex;
+    static Lru<Key, std::shared_ptr<const LevelCounts>> cache(24);
+    const Key key{gateset.step, price.t, gateset.step == 1 ? price.q : 1, max_scale,
+                  first_syllable.value_or(-1)};
+    std::lock_guard<std::mutex> lock(mutex);
+    if (auto* hit = cache.find(key)) return *hit;
+    const Census census(gateset, price, max_scale, first_syllable);
+    const size_t costs = static_cast<size_t>(census.cost_cap()) + 1;
+    auto counts = std::make_shared<LevelCounts>(static_cast<size_t>(census.levels()),
+                                                std::vector<double>(costs, 0.0));
+    for (int l = 0; l < census.levels(); ++l) {
+        std::vector<double>& row = (*counts)[static_cast<size_t>(l)];
+        double below = 0.0;  // this level, cost <= c
+        for (size_t c = 0; c < costs; ++c) {
+            below += census.count(l, static_cast<int64_t>(c));
+            row[c] = below + (l > 0 ? (*counts)[static_cast<size_t>(l) - 1][c] : 0.0);
+        }
+    }
+    cache.put(key, counts);
+    return counts;
+}
+
+double count_range(const LevelCounts& counts, int lo, int hi, size_t c) {
+    hi = std::min(hi, static_cast<int>(counts.size()) - 1);
+    if (lo >= hi) return 0.0;
+    const double below = lo >= 0 ? counts[static_cast<size_t>(lo)][c] : 0.0;
+    return counts[static_cast<size_t>(hi)][c] - below;
 }
 
 }  // namespace quicksynth

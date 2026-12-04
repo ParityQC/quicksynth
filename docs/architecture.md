@@ -296,7 +296,7 @@ The stopping rule decides how far past its first answer a search walks. Stage 1
 runs the configured rule (`"fixed"` by default), and later stages the fixed
 rule. Stage 1 also falls back to the fixed rule for a price with too many cost
 levels for a model, and for a target with a Clifford symmetry
-(`stopping_fallback`). On Clifford+√T the latter then runs the level search,
+(`has_clifford_symmetry`). On Clifford+√T the latter then runs the level search,
 which at default settings matches the model rule's cost there in less time.
 
 On whole scales the fixed rule walks a further scale while `kScaleSaving` times
@@ -314,7 +314,7 @@ with no longer prefix of the set. The round walks the scan's best level or the
 split's batch of the `kPrefixBatch` most valuable prefixes, each to its own
 level, whichever is worth more, and stops when neither has positive value.
 The expected saving comes from the census of normal forms (`level_gain.hpp`).
-Where the price has no census (`has_stopping_model`), the fixed rule walks the
+Where the price has no census (`has_census`), the fixed rule walks the
 finer levels instead.
 
 The model rule walks whole scales. Before each it asks whether the expected

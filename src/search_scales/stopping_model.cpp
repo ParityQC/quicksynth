@@ -10,17 +10,13 @@
 #include "quicksynth/search_scales/stopping_model.hpp"
 
 #include "quicksynth/enumerate_lattice/search_region.hpp"
-#include "quicksynth/search_scales/census.hpp"
-#include "quicksynth/support/lru.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <map>
-#include <mutex>
 #include <numeric>
 #include <tuple>
-#include <utility>
 
 namespace quicksynth {
 
@@ -66,103 +62,45 @@ std::array<double, 3> split_coverage(const GateSet& gateset, const Price& price,
 }
 
 StoppingModel::StoppingModel(const GateSet& gateset, const Price& price, double epsilon, int start)
-    : start_(start) {
-    const Census census(gateset, price, start + model_span(gateset));
-    groups_ = census.max_scale() - start + 1;
-    cost_cap_ = census.cost_cap();
-    mu_ = ball_measure(epsilon);
-    const size_t costs = static_cast<size_t>(cost_cap_) + 1;
-    // compute the estimated number of points at a given scale using the census 
-    mean_hits_below_.assign(static_cast<size_t>(groups_), std::vector<double>(costs + 1, 0.0));
-    for (int g = 0; g < groups_; ++g) {
-        std::vector<double>& mean_hits = mean_hits_below_[static_cast<size_t>(g)];
-        for (size_t c = 0; c < costs; ++c) {
-            double n = 0.0;
-            if (g == 0)
-                for (int K = 0; K <= start; ++K) n += census.count(K, static_cast<int64_t>(c));
-            else
-                n = census.count(start + g, static_cast<int64_t>(c));
-            mean_hits[c + 1] = mean_hits[c] + n * mu_;
-        }
-    }
-    // compute the probability to find a point cheaper than b: 
-    // P(m \leq b) = 1 - exp(-mean_hits_below[g][b]) where , is the cost cost of the cheapest point
-    //  in group g
-    expected_saving_.assign(mean_hits_below_.size(), std::vector<double>(costs + 1, 0.0));
-    for (size_t g = 0; g < mean_hits_below_.size(); ++g)
-        for (size_t b = 0; b < costs; ++b)
-            expected_saving_[g][b + 1] =
-            // note: -expm1(-x) = -(e^-x -1) = 1-e^-x
-            expected_saving_[g][b] - std::expm1(-mean_hits_below_[g][b + 1]);
-}
+    : counts_(level_counts(gateset, price, start + model_span(gateset))),
+      levels_(levels_per_scale(gateset)),
+      start_(start),
+      groups_(model_span(gateset) + 1),
+      mu_(ball_measure(epsilon)) {}
 
-int64_t StoppingModel::clamp(int64_t best) const {
-    return std::clamp<int64_t>(best, 0, cost_cap_ + 1);
+double StoppingModel::mean_hits(int g, int64_t c) const {
+    if (c < 0 || g < 0 || g >= groups_) return 0.0;
+    // group 0: the levels of scales <= s; group g: those of scale s + g
+    const int hi = levels_ * (start_ + g);
+    const int lo = g == 0 ? -1 : hi - levels_;
+    return mu_ * count_range(*counts_, lo, hi, static_cast<size_t>(std::min(c, cost_cap())));
 }
 
 double StoppingModel::saving(int K, int64_t best) const {
-    const int j = std::max(K - start_ + 1, 0);
-    if (j >= groups_) return 0.0;
-    return expected_saving_[static_cast<size_t>(j)][static_cast<size_t>(clamp(best))];
+    const int g = std::max(K - start_ + 1, 0);
+    if (g >= groups_) return 0.0;
+    return expected_saving(best, cost_cap(), [&](int64_t c) { return mean_hits(g, c); });
 }
 
-double StoppingModel::split_intensity(int Kc, const std::array<double, 3>& phi, size_t c,
+double StoppingModel::split_intensity(int Kc, const std::array<double, 3>& phi, int64_t c,
                                       int last_full) const {
     double lambda = 0.0;
-    for (int j = 0; j < 3; ++j) {
-        const int g = Kc - j - start_;
-        if (Kc - j > last_full && g >= 0 && g < groups_)
-            lambda += phi[static_cast<size_t>(j)] * mean_hits_below_[static_cast<size_t>(g)][c];
-    }
+    for (int j = 0; j < 3; ++j)
+        if (Kc - j > last_full)
+            lambda += phi[static_cast<size_t>(j)] * mean_hits(Kc - j - start_, c);
     return lambda;
 }
 
 double StoppingModel::split_saving(int Kc, const std::array<double, 3>& phi, int64_t best,
                                    int last_full) const {
-    const size_t b = static_cast<size_t>(clamp(best));
-    double total = 0.0;
-    for (size_t c = 0; c < b; ++c) total -= std::expm1(-split_intensity(Kc, phi, c + 1, last_full));
-    return total;
+    return expected_saving(best, cost_cap(),
+                           [&](int64_t c) { return split_intensity(Kc, phi, c, last_full); });
 }
 
 double StoppingModel::split_p_cheaper(int Kc, const std::array<double, 3>& phi, int64_t best,
                                       int last_full) const {
-    return -std::expm1(-split_intensity(Kc, phi, static_cast<size_t>(clamp(best)), last_full));
-}
-
-bool has_stopping_model(const GateSet& gateset, const Price& price, int start) {
-    return census_cost_cap(gateset, price, start + model_span(gateset)) <= kMaxModelCosts;
-}
-
-bool has_stopping_model(const GateSet& gateset, const Price& price, double epsilon) {
-    return has_stopping_model(gateset, price, SearchRegion(epsilon, gateset).first_scale());
-}
-
-std::shared_ptr<const StoppingModel> stopping_model(const GateSet& gateset, const Price& price,
-                                                    double epsilon, int start) {
-    Price priced = price;
-    // q is unused on Clifford+T
-    if (gateset.step != 1) priced.q = 1;
-    using Key = std::tuple<int, int64_t, int64_t, double, int>;
-    static std::mutex mutex;
-    static Lru<Key, std::shared_ptr<const StoppingModel>> models(32);
-    if (!has_stopping_model(gateset, price, start)) return nullptr;
-    const Key key{gateset.step, priced.t, priced.q, epsilon, start};
-    std::lock_guard<std::mutex> lock(mutex);
-    if (auto* hit = models.find(key)) return *hit;
-    auto model = std::make_shared<const StoppingModel>(gateset, priced, epsilon, start);
-    models.put(key, model);
-    return model;
-}
-
-bool stopping_fallback(const Unitary& V) {
-    // V = cos(theta/2) - i s n.sigma up to phase: Im a = -s n_z, Re b = s n_y,
-    // Im b = -s n_x. Mirror planes: n_i = 0, |n_i| = |n_j|; s = 0 lies on all.
-    constexpr double kTolerance = 1e-12;
-    const Vec4 u = su2_vector(V);
-    const double x = std::abs(u[3]), y = std::abs(u[2]), z = std::abs(u[1]);
-    const auto same = [](double a, double b) { return std::abs(a - b) <= kTolerance; };
-    return std::min({x, y, z}) <= kTolerance || same(x, y) || same(y, z) || same(x, z);
+    // mean_hits holds the costs past the cap at the cap's
+    return -std::expm1(-split_intensity(Kc, phi, best - 1, last_full));
 }
 
 }  // namespace quicksynth
