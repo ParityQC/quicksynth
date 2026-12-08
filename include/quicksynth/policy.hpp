@@ -36,9 +36,11 @@ constexpr int kPrefixRadius = 6;  // split prefix ball radius down to 1e-7
 // 45 takes 4.1e9 points at 1e-9 and 1.3e10 at 1.47e-9.
 constexpr double kDeeperLastBudget = 1.5e10;
 
-// The stopping rule asked for: fixed (fixed_rule.hpp) or model (model_rule.hpp). QuickSynth
-// uses the fixed stopping rule by default; with stopping_rule = model its first stage uses
-// the model rule and later stages the fixed one.
+// The stopping rule asked for: fixed (fixed_rule.hpp) or model, the level search
+// (level_search.hpp) where the price has a census, with the split after the scan's answer at
+// every epsilon. QuickSynth uses the fixed stopping rule by default, which on finer levels is
+// the level search too, splitting after an answer only below split_below. Either way later
+// stages run the fixed rule.
 enum class StoppingRule { fixed, model };
 
 // Rate rule threshold, magic states saved per second of compile time.
@@ -112,16 +114,15 @@ struct StageSettings {
         double point_budget = kPointBudget;  // max estimated points per class walk
         // rate rule, magic states per second; none: off
         std::optional<double> rate = kDefaultRate;
-        // fixed rule: estimated points per second; none: reference_throughput.
-        // The model rule uses time_model instead.
+        // fixed rule: estimated points per second; none: reference_throughput
         std::optional<double> throughput;
-        // model: the model rule where the price has a model (has_stopping_model)
+        // model: the level search where the price has a census (has_census)
         StoppingRule stopping_rule = StoppingRule::fixed;
-        // fixed rule: walk finer levels (SearchRegion::first_level), L per scale
+        // walk finer levels (SearchRegion::first_level), L per scale
         bool fine_levels = false;
         std::optional<int> extra_levels;  // levels past the first hit; none: L extra_scales
-        // cost to beat: the scan and the split stop where the scale bound reaches it,
-        // uncertified
+        // cost to beat: the scan and the split stop where their bound (scale_bound.hpp)
+        // reaches it, uncertified
         std::optional<int64_t> incumbent;
     } scan;
     std::optional<int> prefix_scale;     // none: prefix_scale_for(epsilon)
@@ -131,7 +132,7 @@ struct StageSettings {
     // and with no cap each would walk up to split_budget per composite scale.
     bool fallback_scales = true;
     // fixed rule: split below this epsilon; level search: split after a scan answer only
-    // below it; model rule: below it walk the first composite scale regardless
+    // below it, under the model stopping rule at every epsilon
     double split_below = kSplitBelow;
     // fixed rule: the split's rate rule (fixed_rule.hpp); none: kFixedSplitScales
     std::optional<double> split_rate;
@@ -139,8 +140,9 @@ struct StageSettings {
     // finer levels (scan.fine_levels): composite levels walked from the first
     // hit; none: L (kFixedSplitScales - 1) + 1, the same depth
     std::optional<int> split_levels;
-    // finer levels on Clifford+sqrt(T): the level search at level_search_rate (none:
-    // scan.rate; neither: the fixed rule); false: the fixed rule
+    // finer levels: the level search at level_search_rate (none: scan.rate; neither: the
+    // fixed rule); false: the fixed rule. The model stopping rule runs the level search
+    // regardless.
     bool level_search = true;
     std::optional<double> level_search_rate;
     bool skip_setup_levels = true;  // SearchSettings::LevelSearch
@@ -151,15 +153,12 @@ struct StageSettings {
 std::vector<int> split_scales(const StageSettings& stage, int scale);
 
 // The split's prefix sets of `stage` at `epsilon` from `ball`: the max_prefixes cheapest of
-// the prefix scale, then, with fallback_scales, every shallower scale. The model rule also
-// takes stopping_extra_scales sets from `stopping_ball` (null: `ball`).
-PrefixSetList stage_prefix_sets(const StageSettings& stage, double epsilon, const CostBall& ball,
-                                const CostBall* stopping_ball = nullptr);
+// the prefix scale, then, with fallback_scales, every shallower scale.
+PrefixSetList stage_prefix_sets(const StageSettings& stage, double epsilon, const CostBall& ball);
 
 // The search of `stage` at `epsilon`, with the prefix sets from `ball` (null: the scan
 // alone, or the sets given later, Search::set_prefix_sets).
-SearchSettings stage_search(const StageSettings& stage, double epsilon, const CostBall* ball,
-                            const CostBall* stopping_ball = nullptr);
+SearchSettings stage_search(const StageSettings& stage, double epsilon, const CostBall* ball);
 
 // One stage's settings; `changes` is its diff from stage 1 as a Python dict,
 // printed under verbose.

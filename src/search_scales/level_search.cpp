@@ -31,11 +31,11 @@ struct Progress {
     int level = 0;
     int finest_sub = -1;
 
-    // Predicted LLL set-up seconds per walk at `sub`.
-    double setup_seconds(int sub) const {
+    // Predicted LLL set-up seconds per walk at `sub`, at `cost` per set-up.
+    double setup_seconds(int sub, const SetupSeconds& cost) const {
         if (sub <= finest_sub) return 0.0;
-        const double fresh = finest_sub < 0 ? kFreshSetupSeconds : 0.0;
-        return fresh + kDerivedSetupSeconds * (sub - std::max(finest_sub, 0));
+        const double fresh = finest_sub < 0 ? cost.fresh : 0.0;
+        return fresh + cost.derived * (sub - std::max(finest_sub, 0));
     }
     void walked(int at, int sub) {
         level = at;
@@ -72,9 +72,10 @@ struct Batch {
 // split's prefixes have got, and after the first answer the gain that prices the rounds.
 class LevelSearchRun {
   public:
-    explicit LevelSearchRun(Search& search) : search_(search) {}
+    explicit LevelSearchRun(Search& search)
+        : search_(search), setup_(setup_seconds(search.settings().gateset)) {}
 
-    // Before the first answer: the scan's levels in order.
+    // Before the first answer: the scan's levels in order, on Clifford+T its whole scales.
     void scan_until_answer();
     // Without a scan answer: the split's levels past the scan's, each prefix set in turn.
     void split_until_answer();
@@ -111,6 +112,7 @@ class LevelSearchRun {
     void walk_batch(const std::vector<PrefixCandidate>& walks);
 
     Search& search_;
+    const SetupSeconds& setup_;   // per set-up, of the gate set
     Progress scan_;               // its level is cov
     std::optional<Split> split_;  // none before a set is tried, or without the split after
     std::optional<int> first_answer_level_;
@@ -153,6 +155,12 @@ void LevelSearchRun::scan_until_answer() {
     scan_ = Progress{first - 1};
     for (int l = first;; ++l) {
         if (estimate_walk_points(l) > s.scan.point_budget) break;
+        // on Clifford+T a finer level only where its whole scale, which holds its elements, is
+        // over budget
+        const LatticeLevel at = level_at(l, s.levels);
+        if (s.gateset.is_clifford_t() && at.sub > 0 &&
+            estimate_walk_points(s.levels * at.K) <= s.scan.point_budget)
+            continue;
         walk_scan(l);
         if (search_.scan().best) break;
     }
@@ -191,7 +199,8 @@ void LevelSearchRun::split_set_until_answer() {
 // first's set-ups are every prefix's.
 bool LevelSearchRun::skips_level(int y, const SplitLevel& at) const {
     const Progress& prefixes = split_->prefixes.front();
-    if (!(prefixes.setup_seconds(at.remainder.sub) > walk_seconds(estimate_walk_points(at))))
+    if (!(prefixes.setup_seconds(at.remainder.sub, setup_) >
+          walk_seconds(search_.settings().gateset, estimate_walk_points(at))))
         return false;
     const std::optional<SplitLevel> next = search_.split_level(split_->set, y + 1);
     return next && !(next->walks * estimate_walk_points(*next) * kSkipHeadroom >
@@ -251,19 +260,19 @@ bool LevelSearchRun::walk_round() {
 }
 
 // The scan's level past cov of largest positive value, short of its point budget and of the
-// scale whose bound reaches `best`.
+// level whose bound reaches `best`.
 std::optional<ScanCandidate> LevelSearchRun::most_valuable_scan_level(int64_t best) const {
     const SearchSettings& s = search_.settings();
     const int cov = scan_.level;
     const std::vector<int> depths = prefix_depths();
     std::optional<ScanCandidate> pick;
     for (int a = cov + 1;; ++a) {
-        const auto [K, sub] = level_at(a, s.levels);
-        if (search_.scan_bound(K) >= static_cast<double>(best)) break;
+        if (search_.scan_bound(a) >= static_cast<double>(best)) break;
+        const int sub = level_at(a, s.levels).sub;
         const double walk_est = estimate_walk_points(a);
         if (walk_est > s.scan.point_budget) break;
-        const double seconds =
-            GateSet::kDeterminantClasses * (walk_seconds(walk_est) + scan_.setup_seconds(sub));
+        const double seconds = GateSet::kDeterminantClasses * (walk_seconds(s.gateset, walk_est) +
+                                                               scan_.setup_seconds(sub, setup_));
         const double value = gain_->scan(cov, a, depths, best) - rates_.scan * seconds;
         if (value > (pick ? pick->value : 0.0)) pick = ScanCandidate{a, value};
     }
@@ -288,7 +297,8 @@ std::optional<PrefixCandidate> LevelSearchRun::most_valuable_prefix_walk(size_t 
             split_scale_bound(s.gateset, s.price, level_at(y, s.levels).K);
         if (bound && *bound >= static_cast<double>(best)) break;
         const double seconds = GateSet::kDeterminantClasses *
-                               (walk_seconds(walk_est) + prefix_progress.setup_seconds(at->remainder.sub));
+                               (walk_seconds(s.gateset, walk_est) +
+                                prefix_progress.setup_seconds(at->remainder.sub, setup_));
         const PrefixWalk walk{p, prefix_progress.level, y};
         const double value = gain_->split(cov, {walk}, best) - rates_.split * seconds;
         if (value > (pick ? pick->value : 0.0)) pick = PrefixCandidate{walk, seconds, value};
@@ -361,7 +371,8 @@ void search_levels(Search& search) {
     LevelSearchRun run(search);
     run.scan_until_answer();
     run.split_until_answer();
-    if (run.answered()) run.walk_while_worth_it();
+    if (!run.answered()) return;
+    run.walk_while_worth_it();
 }
 
 }  // namespace quicksynth

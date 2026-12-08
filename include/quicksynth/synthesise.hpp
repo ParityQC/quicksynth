@@ -23,8 +23,8 @@
 // none while a cost ball is built.
 //
 // On Clifford+sqrt(T) a Clifford+T search then looks for a pure-T word
-// cheaper than the answer: stage 0 and the stages, with the answer's cost as
-// the incumbent, so each stops where its scale bound reaches that cost.
+// cheaper than the answer: stage 0 and the stages under the fixed stopping rule, with the
+// answer's cost as the incumbent, so each stops where its scale bound reaches that cost.
 // A pure-T word lies far deeper in the sqrt(T) scales than a sqrt(T) word of
 // its cost, so the sqrt(T) search stops before it; at a high sqrt(T) price
 // it can be the cheaper. Its walks are not logged; under verbose one line
@@ -38,7 +38,6 @@
 
 #include "quicksynth/policy.hpp"
 #include "quicksynth/search_scales/search.hpp"
-#include "quicksynth/search_scales/stopping_model.hpp"
 #include "quicksynth/price_candidates/price.hpp"
 #include "quicksynth/data_structures/cost_ball.hpp"
 #include "quicksynth/data_structures/gate_set.hpp"
@@ -86,17 +85,17 @@ class QuickSynth {
         bool verbose = false;              // print progress
         // stage 1 (policy.hpp)
         StoppingRule stopping_rule = StoppingRule::fixed;
-        // rate rule at kFastRate in the scan and the split, every stage, and
-        // the level search at kFineFastRate instead of kFineDefaultRate
+        // rate rule at kFastRate in the scan and the split, every stage, and on
+        // Clifford+sqrt(T) the level search at kFineFastRate instead of kFineDefaultRate
         bool fast = false;
         // rate rule at this rate in the scan, the split and the level search instead (over
         // `fast`)
         std::optional<double> rate;
         bool partial_walk = false;  // SearchSettings::Split::partial
-        // Clifford+sqrt(T), fixed stopping rule: finer levels (StageSettings::Scan::fine_levels);
-        // none: on
+        // finer levels (StageSettings::Scan::fine_levels) on Clifford+sqrt(T), and on Clifford+T
+        // under the level search; none: on
         std::optional<bool> fine_levels;
-        // finer levels on Clifford+sqrt(T): the level search; false: the fixed depth below
+        // finer levels: the level search; false: the fixed depth below (Clifford+T: whole scales)
         bool level_search = true;
         bool skip_setup_levels = true;                  // SearchSettings::LevelSearch
         std::optional<int> extra_levels, split_levels;  // none: the same depth as scales
@@ -116,8 +115,8 @@ class QuickSynth {
 
     explicit QuickSynth(Settings settings);
 
-    // Stage 1 settings for the requested epsilon; `fallback` forces the fixed stopping rule.
-    StageSettings first_stage(double epsilon, bool fallback) const;
+    // Stage 1 settings for the requested epsilon.
+    StageSettings first_stage(double epsilon) const;
 
     // Cheapest word found within epsilon of U. Throws invalid_argument (price
     // never uses T), SynthesisTimeout, or runtime_error (no stage answers).
@@ -141,7 +140,6 @@ class QuickSynth {
                                               std::optional<double> deadline,
                                               std::vector<std::pair<int, SearchLog>>& log,
                                               bool& final) const;
-    std::shared_ptr<CostBall> stopping_ball(const StageSettings& stage) const;
     std::shared_ptr<CostBall> stage_ball(double epsilon, int prefix_scale) const;
 
     Settings settings_;

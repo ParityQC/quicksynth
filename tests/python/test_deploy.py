@@ -70,11 +70,14 @@ def test_a_few_epsilon_from_a_clifford_is_answered(f: float) -> None:
         assert r.distance <= eps and r.cost > 0
 
 
-def test_clifford_t_below_1e_4_is_answered_and_certified() -> None:
+def test_clifford_t_below_1e_4_is_answered_and_bounded() -> None:
     U = haar_random_unitary(np.random.default_rng(2))
-    for eps in (1e-4, 1e-6):
-        r = sq.synthesise(U, eps, gateset="clifford_t")
-        assert r.distance <= eps and r.n_q == 0 and r.certified
+    r = sq.synthesise(U, 1e-4, gateset="clifford_t")
+    assert r.distance <= 1e-4 and r.n_q == 0 and r.certified
+    # the level search stops where walking on costs more time than it saves, here
+    # with its bound one T below the answer
+    r = sq.synthesise(U, 1e-6, gateset="clifford_t")
+    assert r.distance <= 1e-6 and r.n_q == 0 and r.cost - r.search["lower_bound"] <= 1
 
 
 def _u3(theta: float, phi: float, lam: float) -> np.ndarray:
@@ -89,21 +92,22 @@ def _u3(theta: float, phi: float, lam: float) -> np.ndarray:
 
 @pytest.mark.slow
 @pytest.mark.parametrize(
-    ("target", "n_t"),
+    ("target", "n_t", "split_scales"),
     [
-        (haar_random_unitary(np.random.default_rng(104)), 81),
+        # the scan's whole scales answer
+        (haar_random_unitary(np.random.default_rng(104)), 81, set()),
         # no answer before the split moved to prefix scale 6 below 1e-8
-        (_u3(1.1, 0.7, -2.3), 83),
+        (_u3(1.1, 0.7, -2.3), 83, {6}),
     ],
     ids=["haar104", "u3"],
 )
 def test_clifford_t_at_1e_9_is_answered_in_stage_1(
-    target: np.ndarray, n_t: int
+    target: np.ndarray, n_t: int, split_scales: set[int]
 ) -> None:
     r = sq.QuickSynth(gateset="clifford_t").synthesise(target, 1e-9)
     assert (r.n_t, r.n_q, r.stages) == (n_t, 0, 1)
     assert chord_diamond_distance(r.unitary, target) <= 1e-9
-    assert {e["prefix_scale"] for e in r.log if e["search"] == "split"} == {6}
+    assert {e["prefix_scale"] for e in r.log if e["search"] == "split"} == split_scales
 
 
 def test_time_limit_stops_escalation() -> None:

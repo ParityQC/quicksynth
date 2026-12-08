@@ -10,10 +10,9 @@
 // One stage's search around one target: the scale scan and the prefix split.
 //
 // A Search walks levels and records what it finds; it decides nothing. The rules decide
-// which level to walk next and when to stop: the fixed rule (fixed_rule.hpp), the model rule
-// (model_rule.hpp) and the level search (level_search.hpp). run_search() runs a stage: the scan,
-// then the split unless the scan settled the answer, or the level search, which interleaves
-// them.
+// which level to walk next and when to stop: the fixed rule (fixed_rule.hpp) and the level
+// search (level_search.hpp). run_search() runs a stage: the scan, then the split unless the
+// scan settled the answer, or the level search, which interleaves them.
 //
 // The scan walks every determinant class of each level from the first that can hold an
 // element within epsilon [paper: alg:synth]. The split factors an element U of scale K as
@@ -23,7 +22,6 @@
 // Levels are whole scales, or L per scale with finer levels (SearchRegion::first_level).
 #pragma once
 
-#include "quicksynth/search_scales/stopping_model.hpp"
 #include "quicksynth/enumerate_lattice/enumerator.hpp"
 #include "quicksynth/enumerate_lattice/search_region.hpp"
 #include "quicksynth/price_candidates/price.hpp"
@@ -52,7 +50,7 @@ constexpr int64_t kSplitTransformCache = 8192;
 constexpr int kSplitScaleGuard = 64;
 
 // The rule that decides a search's walks.
-enum class SearchRule { fixed, model, levels };
+enum class SearchRule { fixed, levels };
 
 // One stage's search, every default resolved (stage_search, policy.hpp).
 struct SearchSettings {
@@ -60,7 +58,7 @@ struct SearchSettings {
     GateSet gateset = GateSet::sqrt_t();
     Price price;
     int threads = 1;
-    // model and levels: require has_stopping_model(gateset, price, epsilon), else the fixed rule
+    // levels: requires has_census(gateset, price, epsilon), else the fixed rule
     SearchRule rule = SearchRule::fixed;
     int levels = 1;  // levels per scale; 1: whole scales
     // cost to beat: the scan and the split stop where the scale bound reaches it
@@ -73,8 +71,7 @@ struct SearchSettings {
         int extra_levels = 0;     // fixed rule: levels walked past the first hit
     } scan;
     struct Split {
-        // the prefix sets: tried in order by the fixed rule and the level search, chosen
-        // by value by the model rule; none: no split
+        // the prefix sets, tried in order; none: no split
         PrefixSetList sets;
         double point_budget = kSplitPointBudget;
         // the fixed rule's rate rule, magic states per predicted second; none: off
@@ -83,8 +80,7 @@ struct SearchSettings {
         // allowance covers, then the split stops; false: not walked
         bool partial = false;
         int levels = 1;  // fixed rule: composite levels walked from the first hit
-        // with a scan answer the fixed rule and the level search split only below this
-        // epsilon; below it the model rule walks its first composite scale regardless
+        // with a scan answer the split runs only below this epsilon
         double below = 0.0;
     } split;
     struct LevelSearch {
@@ -104,9 +100,9 @@ struct ScanState {
     std::optional<int> first_hit_scale, first_hit_level;
     std::optional<int> last_full_scale;  // the deepest scale walked in full
     std::optional<int> last_level;
-    bool certified = false;          // the scale bound reached the answer
+    bool certified = false;          // the bound reached the search's answer
     bool incumbent_reached = false;  // stopped where the scale bound reached the incumbent
-    double lower_bound = 0.0;        // on the optimum, from the last full scale
+    double lower_bound = 0.0;        // on the optimum, from the last level
     double estimated_points = 0.0;
     std::vector<int> scales;  // the scale of every walk
 };
@@ -134,8 +130,6 @@ class Search {
     const SearchSettings& settings() const { return settings_; }
     // The scan's enumerator: its estimates, region and first scale.
     const Enumerator& lattice() const { return scan_enumerator_; }
-    // The model rule's model; null under the other rules.
-    const StoppingModel* model() const { return model_.get(); }
     // The first level that can hold an element within epsilon.
     int first_level() const;
 
@@ -143,12 +137,13 @@ class Search {
     // Walks both determinant classes of level l.
     void walk_scan(int l);
     const ScanState& scan() const { return scan_; }
-    // Lower bound on the cost of scale K and deeper, c_int(K) (scale_bound.hpp).
-    double scan_bound(int K) const;
-    // Stops the scan before scale K where its bound reaches the best cost (certified) or the
+    // Lower bound on the cost of level l and deeper (integer_level_bound, scale_bound.hpp).
+    double scan_bound(int l) const;
+    // Stops the scan before level l where its bound reaches the best cost (certified) or the
     // incumbent (incumbent_reached); returns whether it did.
-    bool stop_scan_at(int K);
-    // The lower bound and certificate from the last full scale; repeatable.
+    bool stop_scan_at(int l);
+    // The lower bound from the last level, and whether it certifies the search's answer,
+    // the scan's or a cheaper split's; repeatable.
     void conclude_scan();
 
     // --- the split
@@ -198,7 +193,6 @@ class Search {
     ScanProgress progress_;
     Enumerator scan_enumerator_;
     std::optional<Enumerator> split_enumerator_;  // with prefix sets
-    std::shared_ptr<const StoppingModel> model_;
     Pricer pricer_;
     std::vector<std::optional<Remainders>> remainders_;
     std::vector<SearchLog> log_;
@@ -210,14 +204,13 @@ class Search {
 // Indices 0..n-1: the n cheapest prefixes of a set.
 std::vector<size_t> first_prefixes(size_t n);
 
-// The scan of the model rule, else of the fixed rule. The level search runs only whole
-// (run_search).
+// The fixed rule's scan. The level search runs only whole (run_search).
 void scan(Search& search);
 // Whether the split runs after the scan: unless the scan settled the answer, certified,
-// stopped by the incumbent (every deeper scale costs at least the incumbent), or, under the
-// fixed rule, answered at or above split.below.
+// stopped by the incumbent (every deeper scale costs at least the incumbent), or answered at
+// or above split.below.
 bool split_wanted(const Search& search);
-// The split of the model rule, else of the fixed rule.
+// The fixed rule's split.
 void split(Search& search);
 // One stage: the level search, or the scan and then, unless it settled the answer, the split.
 SearchResult run_search(const SearchSettings& settings, const Unitary& V,

@@ -11,10 +11,9 @@
 // from the word's magic counts (no sqrt(T) on Clifford+T). The distance is
 // within kDistanceError of the long-double oracle and below
 // epsilon - kDistanceError. Prefix balls: prefix radius against
-// golden_words.json, the Clifford+T prefix ball below 1e-7, the model
-// split's prefix sets, and prepare(). Stage 0 against golden_rotation.json:
-// the Clifford+T optimum of the corrected Ross-Selinger search, Clifford+sqrt(T)
-// against the reference costs and its own recorded costs, the diagonal runs of
+// golden_words.json, the Clifford+T prefix ball below 1e-7, and prepare(). Stage 0 against
+// golden_rotation.json: the Clifford+T optimum of the corrected Ross-Selinger search,
+// Clifford+sqrt(T) against the reference costs and its own recorded costs, the diagonal runs of
 // golden_synthesise.json against the joint walk, and the benchmark ZZ angles;
 // near-diagonal targets up to the rotation tolerance.
 
@@ -100,7 +99,7 @@ void check_answer(const Synthesised& a, const Unitary& U, double eps, const Gate
     const auto [n_t, n_q] = magic_counts(a.word);
     CHECK(n_t == a.cost.n_t);
     CHECK(n_q == a.cost.n_q);
-    if (gateset.step != 1) CHECK(n_q == 0);
+    if (gateset.is_clifford_t()) CHECK(n_q == 0);
     const double exact = chord_diamond_distance(matrix_value(e), matrix_of(U));
     CHECK(std::abs(static_cast<long double>(a.distance) - exact) <= kDistanceError);
     CHECK(exact <= eps);
@@ -110,7 +109,7 @@ void check_answer(const Synthesised& a, const Unitary& U, double eps, const Gate
 // A verified stage-0 answer, certified exactly on Clifford+T.
 void check_stage_0(const Synthesised& a, const Unitary& U, double eps, const GateSet& gateset) {
     CHECK(a.stages == 0);
-    CHECK(a.certified == (gateset.step != 1));
+    CHECK(a.certified == (gateset.is_clifford_t()));
     REQUIRE(a.search.has_value());
     CHECK(a.search->source == Source::rotation);
     check_answer(a, U, eps, gateset);
@@ -209,7 +208,7 @@ TEST_CASE("an answer is its hit spelt at the hit's cost" * doctest::test_suite("
         const QuickSynth synth(settings);
         // search price (T-count on Clifford+T)
         const Price price =
-            gateset.step == 1 ? settings.price : Price::clifford_t(settings.price.t);
+            gateset.is_clifford_sqrt_t() ? settings.price : Price::clifford_t(settings.price.t);
         for (const double eps : {1e-3, 1e-5}) {
             for (int i = 0; i < 8; ++i) {
                 const Unitary& U = calibration_targets()[i];
@@ -219,7 +218,7 @@ TEST_CASE("an answer is its hit spelt at the hit's cost" * doctest::test_suite("
                 CHECK(r.cost.n_t == n_t);
                 CHECK(r.cost.n_q == n_q);
                 CHECK(r.cost.value == price.cost(n_t, n_q).value);
-                if (gateset.step != 1) {
+                if (gateset.is_clifford_t()) {
                     CHECK(n_q == 0);
                     CHECK(r.word.find_first_of("Qq") == std::string::npos);
                 }
@@ -262,61 +261,19 @@ TEST_CASE("the Clifford+T prefix ball holds every prefix of scale 4 by T-count 8
                     std::invalid_argument);
 }
 
-TEST_CASE("every set the model split is given has a measured coverage") {
-    // stage-1 sets (fixed ball, then stopping ball of stopping_extra_scales,
-    // <= 600 each) must have a measured split_coverage, not the default
-    struct Case {
-        GateSet gateset;
-        Price price;
-    };
-    std::map<int, std::array<double, 3>> fallback;
-    for (int k : {2, 3, 4}) fallback[k] = split_coverage(GateSet::sqrt_t(), {5, 7}, k, 1);
-    for (const Case& c : {Case{GateSet::sqrt_t(), {1, 1}}, Case{GateSet::sqrt_t(), {1, 3}},
-                          Case{GateSet::sqrt_t(), {2, 3}}, Case{GateSet::clifford_t(), {1, 3}}}) {
-        const bool use_q = c.gateset.step == 1;
-        for (double eps : {1e-4, 1e-8}) {
-            INFO(c.gateset.name(), " ", c.price.t, ",", c.price.q, " ", eps);
-            const int scale = prefix_scale_for(eps, c.gateset);
-            const int radius = split_radius(c.price, c.gateset, eps, scale);
-            PrefixSetList sets =
-                prefix_ball(c.price, use_q, radius)->prefix_sets(prefix_scales(scale), 600);
-            const std::vector<int> more = stopping_extra_scales(scale);
-            if (!more.empty()) {
-                const int r = prefix_radius(c.price, use_q, more.back());
-                const PrefixSetList extra = prefix_ball(c.price, use_q, r)->prefix_sets(more, 600);
-                sets.insert(sets.end(), extra.begin(), extra.end());
-            }
-            std::set<int> seen;
-            for (const auto& s : sets) {
-                const int k = s->scale;
-                const int64_t size = static_cast<int64_t>(s->prefixes.size());
-                if (k < 2 || size == 0 || seen.count(k)) continue;
-                seen.insert(k);
-                CHECK(split_coverage(c.gateset, c.price, k, size) != fallback[k]);
-            }
-            CHECK(seen.count(2) == 1);
-            CHECK(seen.count(3) == 1);
-        }
-    }
-}
-
 TEST_CASE("prepare builds the prefix balls of a call") {
-    // No other test uses price (1, 4), so its balls start uncached. At 1e-7 the
-    // split takes radius kPrefixRadius and the model stopping rule's scale-3 prefixes radius 9.
+    // No other test uses price (1, 4), so its balls start uncached. At 1e-7 every stage's
+    // split takes radius kPrefixRadius.
     QuickSynth::Settings settings;
     settings.price = {1, 4};
-    settings.stopping_rule = StoppingRule::fixed;
-    REQUIRE(!ball_is_cached(settings.price, kPrefixRadius));
-    QuickSynth(settings).prepare(1e-7);
-    CHECK(ball_is_cached(settings.price, kPrefixRadius));
-    CHECK(!ball_is_cached(settings.price, 9));
     settings.stopping_rule = StoppingRule::model;
+    REQUIRE(!ball_is_cached(settings.price, kPrefixRadius));
     const QuickSynth synth(settings);
     synth.prepare(1e-7);
-    CHECK(ball_is_cached(settings.price, 9));
+    CHECK(ball_is_cached(settings.price, kPrefixRadius));
     // a call after prepare builds no larger ball
     CHECK(synth.synthesise(calibration_targets()[0], 1e-7).distance <= 1e-7);
-    CHECK(!ball_is_cached(settings.price, 10));
+    CHECK(!ball_is_cached(settings.price, kPrefixRadius + 1));
 }
 
 TEST_CASE("stage 0 answers Clifford+T z-rotations at the joint walk's certified cost") {
@@ -523,7 +480,7 @@ TEST_CASE("stage 0 costs no more than the joint walk on the diagonal golden runs
         CHECK(a.cost.value == d["cost"].get<int64_t>());
         const json& recorded = run["result"];
         CHECK(a.cost.value <= recorded["cost"].get<int64_t>());
-        if (gateset.step != 1 && recorded["certified"].get<bool>())
+        if (gateset.is_clifford_t() && recorded["certified"].get<bool>())
             CHECK(a.cost.value == recorded["cost"].get<int64_t>());
     }
 }

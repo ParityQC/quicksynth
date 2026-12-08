@@ -10,7 +10,6 @@
 #include "quicksynth/search_scales/fixed_rule.hpp"
 
 #include "quicksynth/search_scales/scale_bound.hpp"
-#include "quicksynth/search_scales/time_model.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -20,6 +19,15 @@ namespace quicksynth {
 
 namespace {
 
+// The split's rate rule prices a prefix's walk of `est` estimated points at
+// overhead + est / throughput per determinant class: a least-squares fit to one-thread
+// timings of the calibration targets.
+struct SplitWalkPrice {
+    double overhead, throughput;  // s per walk, estimated points/s
+};
+constexpr SplitWalkPrice kSplitWalkPriceSqrtT{1.85e-4, 2.71e6};
+constexpr SplitWalkPrice kSplitWalkPriceCliffordT{5.28e-5, 1.94e7};
+
 // The split's first composite level, none for the first that can hold an element: past the
 // scan's last level, or its first hit level where levels are scales or the gate set is
 // Clifford+T. A walked level without a hit holds no element within epsilon, and one with a
@@ -28,7 +36,7 @@ std::optional<int> split_start(const Search& search) {
     const ScanState& scan = search.scan();
     if (!scan.last_level) return std::nullopt;
     const SearchSettings& s = search.settings();
-    const bool from_hit = s.levels == 1 || s.gateset.step != 1;
+    const bool from_hit = s.levels == 1 || s.gateset.is_clifford_t();
     if (from_hit && scan.first_hit_level) return scan.first_hit_level;
     return *scan.last_level + 1;
 }
@@ -53,10 +61,11 @@ size_t affordable_prefixes(const Search& search, double est, size_t prefixes,
                            std::optional<int64_t> best_cost) {
     const SearchSettings& s = search.settings();
     if (!s.split.rate || !best_cost) return prefixes;
-    const TimeModel& time = time_model(s.gateset);
-    // time allowance kScaleSaving x best / rate over the time model's per-prefix time
+    const SplitWalkPrice& price =
+        s.gateset.is_clifford_sqrt_t() ? kSplitWalkPriceSqrtT : kSplitWalkPriceCliffordT;
+    // time allowance kScaleSaving x best / rate over the per-prefix time
     const double per_prefix =
-        GateSet::kDeterminantClasses * (time.split_overhead + est / time.split_throughput);
+        GateSet::kDeterminantClasses * (price.overhead + est / price.throughput);
     const double allowance = kScaleSaving * static_cast<double>(*best_cost) / *s.split.rate;
     if (allowance > static_cast<double>(prefixes) * per_prefix) return prefixes;
     if (!s.split.partial) return 0;
@@ -104,9 +113,8 @@ void scan_fixed(Search& search) {
     const SearchSettings& s = search.settings();
     int levels_after_hit = 0;
     for (int l = search.first_level();; ++l) {
+        if (search.stop_scan_at(l)) break;
         const LatticeLevel level = level_at(l, s.levels);
-        const int K = level.K;  // the scale of every element not yet walked
-        if (search.stop_scan_at(K)) break;
         const std::optional<Enumerator::Hit>& best = search.scan().best;
         const double est = search.lattice().estimate_points(level);
         if (s.scan.rate && best &&

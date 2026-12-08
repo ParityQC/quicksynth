@@ -8,7 +8,7 @@
 // ===----------------------------------------------------------------------===//
 
 // A stage's search: golden_combined.json replay, the cheaper answer, when the split runs,
-// the summary, the scale bound, the defaults and the log.
+// the summary, the scale bound, the defaults and the log of the split and the scan.
 
 #include "fixtures.hpp"
 #include "oracles.hpp"
@@ -75,7 +75,7 @@ TEST_SUITE("golden") {
 TEST_CASE("QuickSynth keeps the cheaper of the two searches") {
     for (const GateSet& gateset : {GateSet::sqrt_t(), GateSet::clifford_t()}) {
         INFO(gateset.name());
-        const bool sqrt_t = gateset.step == 1;
+        const bool sqrt_t = gateset.is_clifford_sqrt_t();
         const StageSettings s = stage_of(gateset, sqrt_t ? Price{1, 3} : Price{1, 1});
         for (size_t i = 46; i < 49; ++i) {
             INFO("calibration target ", i);
@@ -153,32 +153,29 @@ TEST_CASE("prefix sets given after the scan split as those given at the start") 
     // the Clifford+T comparison's order: the scan, then the ball only for a split
     const auto ball = recorded_prefix_ball("sqrtT");
     int split_after = 0;
-    for (StoppingRule stopping_rule : {StoppingRule::fixed, StoppingRule::model}) {
-        StageSettings s = stage_of(GateSet::sqrt_t(), {1, 3});
-        s.split_below = std::numeric_limits<double>::infinity();
-        s.scan.stopping_rule = stopping_rule;
-        for (size_t i = 57; i < 60; ++i) {
-            INFO("calibration target ", i);
-            const Unitary& V = calibration_targets()[i];
-            const SearchResult at_start = run_stage(s, 1e-3, V, ball);
-            Search later(stage_search(s, 1e-3, nullptr), V);
-            scan(later);
-            if (split_wanted(later)) {
-                later.set_prefix_sets(stage_prefix_sets(s, 1e-3, *ball));
-                split(later);
-                ++split_after;
-            }
-            const SearchResult r = later.result();
-            CHECK(best_cost(r.best) == best_cost(at_start.best));
-            CHECK(r.summary.source == at_start.summary.source);
-            CHECK(r.summary.split_ran == at_start.summary.split_ran);
-            REQUIRE(r.log.size() == at_start.log.size());
-            for (size_t w = 0; w < r.log.size(); ++w) {
-                CHECK(r.log[w].scale == at_start.log[w].scale);
-                CHECK(r.log[w].prefix_scale == at_start.log[w].prefix_scale);
-                CHECK(r.log[w].points == at_start.log[w].points);
-                CHECK(r.log[w].best_cost == at_start.log[w].best_cost);
-            }
+    StageSettings s = stage_of(GateSet::sqrt_t(), {1, 3});
+    s.split_below = std::numeric_limits<double>::infinity();
+    for (size_t i = 57; i < 60; ++i) {
+        INFO("calibration target ", i);
+        const Unitary& V = calibration_targets()[i];
+        const SearchResult at_start = run_stage(s, 1e-3, V, ball);
+        Search later(stage_search(s, 1e-3, nullptr), V);
+        scan(later);
+        if (split_wanted(later)) {
+            later.set_prefix_sets(stage_prefix_sets(s, 1e-3, *ball));
+            split(later);
+            ++split_after;
+        }
+        const SearchResult r = later.result();
+        CHECK(best_cost(r.best) == best_cost(at_start.best));
+        CHECK(r.summary.source == at_start.summary.source);
+        CHECK(r.summary.split_ran == at_start.summary.split_ran);
+        REQUIRE(r.log.size() == at_start.log.size());
+        for (size_t w = 0; w < r.log.size(); ++w) {
+            CHECK(r.log[w].scale == at_start.log[w].scale);
+            CHECK(r.log[w].prefix_scale == at_start.log[w].prefix_scale);
+            CHECK(r.log[w].points == at_start.log[w].points);
+            CHECK(r.log[w].best_cost == at_start.log[w].best_cost);
         }
     }
     CHECK(split_after > 0);
@@ -212,24 +209,51 @@ TEST_CASE("a split entry of the log counts the scan's answer") {
     // a split entry's best cost is the search's, never above the scan's
     const auto ball = recorded_prefix_ball("sqrtT");
     int checked = 0;
-    for (StoppingRule stopping_rule : {StoppingRule::fixed, StoppingRule::model}) {
-        StageSettings s = stage_of(GateSet::sqrt_t(), {1, 3});
-        s.split_below = std::numeric_limits<double>::infinity();
-        s.scan.stopping_rule = stopping_rule;
-        for (size_t i = 54; i < 57; ++i) {
-            INFO("calibration target ", i);
-            const SearchResult r = run_stage(s, 1e-3, calibration_targets()[i], ball);
-            for (const SearchLog& e : r.log)
-                if (e.prefix_scale && r.summary.scan_cost) {
-                    REQUIRE(e.best_cost.has_value());
-                    CHECK(*e.best_cost <= *r.summary.scan_cost);
-                    ++checked;
-                }
-            REQUIRE_FALSE(r.log.empty());
-            CHECK(r.log.back().best_cost == best_cost(r.best));
-        }
+    StageSettings s = stage_of(GateSet::sqrt_t(), {1, 3});
+    s.split_below = std::numeric_limits<double>::infinity();
+    for (size_t i = 54; i < 57; ++i) {
+        INFO("calibration target ", i);
+        const SearchResult r = run_stage(s, 1e-3, calibration_targets()[i], ball);
+        for (const SearchLog& e : r.log)
+            if (e.prefix_scale && r.summary.scan_cost) {
+                REQUIRE(e.best_cost.has_value());
+                CHECK(*e.best_cost <= *r.summary.scan_cost);
+                ++checked;
+            }
+        REQUIRE_FALSE(r.log.empty());
+        CHECK(r.log.back().best_cost == best_cost(r.best));
     }
     CHECK(checked > 0);
+}
+
+TEST_CASE("the log records every walk of the scan") {
+    const Unitary& V = calibration_targets()[79];
+    for (const GateSet& g : {GateSet::sqrt_t(), GateSet::clifford_t()}) {
+        INFO(g.name());
+        const Price price = g.is_clifford_sqrt_t() ? Price{1, 3} : Price{1, 1};
+        std::vector<Enumerator::Result> walks;
+        const Scanned r =
+            scan_stage(stage_of(g, price), 1e-3, V,
+                       [&](const Enumerator::Result& walk, double) { walks.push_back(walk); });
+        REQUIRE(r.log.size() == walks.size());
+        double estimated = 0;
+        std::vector<int64_t> costs;
+        for (size_t i = 0; i < r.log.size(); ++i) {
+            const SearchLog& e = r.log[i];
+            CHECK_FALSE(e.prefix_scale.has_value());
+            CHECK(e.scale == walks[i].level.K);
+            CHECK(e.det_class == walks[i].det_class);
+            CHECK(e.points == walks[i].points);
+            CHECK(e.seconds == walks[i].seconds);
+            estimated += e.estimated;
+            if (e.best_cost) costs.push_back(*e.best_cost);
+        }
+        CHECK(std::is_sorted(costs.rbegin(), costs.rend()));
+        REQUIRE_FALSE(costs.empty());
+        REQUIRE(r.scan.best.has_value());
+        CHECK(costs.back() == r.scan.best->cost.value);
+        CHECK(close(estimated, r.scan.estimated_points, 1e-6));
+    }
 }
 
 }  // namespace quicksynth::test

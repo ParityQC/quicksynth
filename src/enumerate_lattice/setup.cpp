@@ -420,7 +420,7 @@ std::vector<std::shared_ptr<const Setup>> SetupCache::build(const SearchRegion& 
     // coarser one (next_sublattice_basis): one fresh LLL per direction, at sub 0,
     // and every sub on the way cached. Clifford+T reduces each sub afresh (its
     // pinned replays depend on it).
-    const bool derive = sub > 0 && gateset.step == 1;
+    const bool derive = sub > 0 && gateset.is_clifford_sqrt_t();
     // per derived direction: the finest stored coarser basis (null: reduce sub 0
     // afresh), then the bases of the subs between
     std::vector<std::shared_ptr<const SublatticeBasis>> chain_from(count);

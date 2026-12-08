@@ -51,43 +51,46 @@ class SynthesisConfig:
     stopping_rule: StoppingRule = "fixed"
     """How far the first stage searches past its first answer.
 
-    - ``"fixed"``: with ``fine_levels`` (the default on Clifford+sqrt(T)) the
-      search walks the level of best expected value past the first answer. On
+    - ``"fixed"``: with ``fine_levels`` (the default) the search walks the
+      level of best expected value past the first answer. On
       whole scales the scan continues while a fixed fraction of the best cost
       saved is worth the time, at most ``extra_scales`` past the first hit;
       below ``POLICY.split_below`` the split walks a fixed number of composite
       scales. Later stages always use it.
-    - ``"model"``: a counting model of the gates within ``epsilon`` decides
-      (``search_scales/stopping_model.hpp``). The scan continues while the next
-      scale's expected saving is worth ``rate`` times its time, up to the integer
-      scale bound; the split picks the best-value prefix scale per composite scale.
-      Clifford-symmetric targets and prices in the hundreds (model too large)
-      use the fixed stopping rule."""
+    - ``"model"``: the level search on either gate set
+      (``search_scales/level_search.hpp``): a census of the gates within
+      ``epsilon`` values each scan or split level past the first answer, walked
+      while it is worth ``rate`` times its time. This is the default's search,
+      except that it values the split after a scan answer at every
+      ``epsilon``, not only below ``POLICY.split_below``. Prices in the
+      hundreds (census too large) use the fixed stopping rule."""
     fast: bool = False
     """Rate rule at ``POLICY.fast_rate`` instead of ``POLICY.rate`` magic states a
     second, in the scan and, under the fixed stopping rule, the split: on whole
     scales no walk past the first answer whose predicted time exceeds about 1 s at
     cost 50. Faster near a split scale's point budget, at a slightly higher cost.
-    With ``fine_levels`` the level search's rate is
-    ``POLICY.fine_fast_rate(epsilon)``."""
+    With ``fine_levels`` the level search's rate on Clifford+sqrt(T) is
+    ``POLICY.fine_fast_rate(epsilon)``; on Clifford+T it stays
+    ``POLICY.fine_rate``, as no rate there buys time without dearer answers."""
     rate: float | None = None
     """Magic states a walk past the first answer must save per second of its
     predicted time; a positive number. Sets the trade between cost and runtime
     directly, in place of the rates of the default and of ``fast``: larger is
-    faster and dearer. It is the level search's rate on Clifford+sqrt(T) (default
-    ``POLICY.fine_rate``, ``POLICY.fine_fast_rate(epsilon)`` with ``fast``) and
-    the rate rule's on whole scales (``POLICY.rate``, ``POLICY.fast_rate``); a value
-    tuned for one does not carry over to the other. ``fast`` still sets stage 0's
-    ``rotation_solvable``."""
+    faster and dearer. It is the level search's rate (default
+    ``POLICY.fine_rate``; with ``fast`` on Clifford+sqrt(T)
+    ``POLICY.fine_fast_rate(epsilon)``) and the rate rule's on whole scales
+    (``POLICY.rate``, ``POLICY.fast_rate``); a value tuned for one does not carry
+    over to the other. ``fast`` still sets stage 0's ``rotation_solvable``."""
     fine_levels: bool | None = None
-    """Clifford+sqrt(T): search the four finer levels of each denominator scale
-    (sublattices delta^sub, delta = 1 - zeta16) and, past the first answer, walk
-    the scan or split level whose expected saving most exceeds the rate times
-    its predicted time, ``POLICY.fine_rate`` (``POLICY.fine_fast_rate(epsilon)``
-    with ``fast``). ``None`` is on; ``False`` walks whole scales only, at
-    ``POLICY.rate`` (``POLICY.fast_rate`` with ``fast``). No effect on
-    Clifford+T. Only stages under the fixed stopping rule use finer levels: with
-    ``stopping_rule="model"`` the first stage walks whole scales."""
+    """Search the finer levels of each denominator scale, four on
+    Clifford+sqrt(T) (sublattices delta^sub, delta = 1 - zeta16) and two on
+    Clifford+T, and, past the first answer, walk the scan or split level whose
+    expected saving most exceeds the rate times its predicted time,
+    ``POLICY.fine_rate`` (``POLICY.fine_fast_rate(epsilon)`` with ``fast`` on
+    Clifford+sqrt(T)). ``None`` is on; ``False`` walks whole scales only, at
+    ``POLICY.rate`` (``POLICY.fast_rate`` with ``fast``). On Clifford+T only the
+    first stage walks finer levels, its scan whole scales up to the first answer,
+    and the answer is certified once the scan's level bound reaches it."""
     rotation_path: bool = True
     """A target within ``rotation_tolerance * epsilon`` of a Clifford-equivalent
     z-rotation is first searched on the z-rotation path (stage 0,
