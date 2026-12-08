@@ -135,11 +135,10 @@ StageSettings QuickSynth::first_stage(double epsilon) const {
     out.threads = std::max(1, s.workers);
     if (s.extra_scales) out.scan.extra_scales = *s.extra_scales;
     if (s.point_budget) out.scan.point_budget = *s.point_budget;
-    // model stopping rule only if the price has a census at the search target
-    out.scan.stopping_rule = s.stopping_rule == StoppingRule::model &&
-                                     has_census(s.gateset, price_, epsilon - kEpsilonMargin)
-                                 ? StoppingRule::model
-                                 : StoppingRule::fixed;
+    // the level search needs a census of the price at the search target
+    const bool census = has_census(s.gateset, price_, epsilon - kEpsilonMargin);
+    out.scan.stopping_rule = s.stopping_rule == StoppingRule::model && census ? StoppingRule::model
+                                                                              : StoppingRule::fixed;
     // Split settings follow the requested epsilon, not the search target: at
     // exactly 1e-7 or kSplitBelow the target would cross their thresholds.
     out.prefix_scale = prefix_scale_for(epsilon, s.gateset);
@@ -154,18 +153,21 @@ StageSettings QuickSynth::first_stage(double epsilon) const {
         out.scan.rate = kFastRate;
         out.split_rate = kFastRate;
     }
-    out.level_search_rate = s.fast ? fine_fast_rate(epsilon) : kFineDefaultRate;
+    // on Clifford+T no rate buys time without dearer answers: fast keeps the default rate
+    out.level_search_rate =
+        s.fast && s.gateset.is_clifford_sqrt_t() ? fine_fast_rate(epsilon) : kFineDefaultRate;
     if (s.rate) {
         out.scan.rate = *s.rate;
         out.split_rate = *s.rate;
         out.level_search_rate = *s.rate;
     }
     out.split_partial = s.partial_walk;
-    // Clifford+T's fixed rule gains nothing from finer levels at its two levels per scale; the
-    // level search of its model stopping rule walks them
+    // Clifford+T's fixed rule gains nothing from finer levels at its two levels per scale; only
+    // its level search walks them
     const bool model = out.scan.stopping_rule == StoppingRule::model;
+    const bool level_search = model || (s.level_search && census);
     out.scan.fine_levels =
-        s.fine_levels.value_or(true) && (s.gateset.is_clifford_sqrt_t() || model);
+        s.fine_levels.value_or(true) && (s.gateset.is_clifford_sqrt_t() || level_search);
     out.scan.extra_levels = s.extra_levels;
     out.split_levels = s.split_levels;
     out.level_search = s.level_search;
@@ -256,6 +258,7 @@ Synthesised QuickSynth::synthesise(const Unitary& U, double epsilon) const {
     t_only.verbose = false;
     // the fixed rule stops at the incumbent and builds the prefix ball only for a split
     t_only.stopping_rule = StoppingRule::fixed;
+    t_only.level_search = false;
     std::optional<double> deadline;
     if (s.time_limit) deadline = start + *s.time_limit;
     std::optional<Synthesised> pure =

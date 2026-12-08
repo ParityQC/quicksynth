@@ -38,10 +38,9 @@ constexpr double kDeeperLastBudget = 1.5e10;
 
 // The stopping rule asked for: fixed (fixed_rule.hpp) or model, the level search
 // (level_search.hpp) where the price has a census, with the split after the scan's answer at
-// every epsilon. QuickSynth uses the fixed stopping rule by default, which on finer levels of
-// Clifford+sqrt(T) is the level search too, splitting after an answer only below
-// split_below; with stopping_rule = model its first stage runs the level search on either
-// gate set and later stages the fixed rule.
+// every epsilon. QuickSynth uses the fixed stopping rule by default, which on finer levels is
+// the level search too, splitting after an answer only below split_below. Either way later
+// stages run the fixed rule.
 enum class StoppingRule { fixed, model };
 
 // Rate rule threshold, magic states saved per second of compile time.
@@ -122,8 +121,8 @@ struct StageSettings {
         // walk finer levels (SearchRegion::first_level), L per scale
         bool fine_levels = false;
         std::optional<int> extra_levels;  // levels past the first hit; none: L extra_scales
-        // cost to beat: the scan and the split stop where the scale bound reaches it,
-        // uncertified
+        // cost to beat: the scan and the split stop where their bound (scale_bound.hpp)
+        // reaches it, uncertified
         std::optional<int64_t> incumbent;
     } scan;
     std::optional<int> prefix_scale;     // none: prefix_scale_for(epsilon)
@@ -141,9 +140,9 @@ struct StageSettings {
     // finer levels (scan.fine_levels): composite levels walked from the first
     // hit; none: L (kFixedSplitScales - 1) + 1, the same depth
     std::optional<int> split_levels;
-    // finer levels on Clifford+sqrt(T): the level search at level_search_rate (none:
-    // scan.rate; neither: the fixed rule); false: the fixed rule. The model stopping rule
-    // runs the level search regardless.
+    // finer levels: the level search at level_search_rate (none: scan.rate; neither: the
+    // fixed rule); false: the fixed rule. The model stopping rule runs the level search
+    // regardless.
     bool level_search = true;
     std::optional<double> level_search_rate;
     bool skip_setup_levels = true;  // SearchSettings::LevelSearch

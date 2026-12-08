@@ -7,8 +7,9 @@
 //
 // ===----------------------------------------------------------------------===//
 
-// The level search through run_search: answers, stopping, the split without a scan
-// answer, Clifford+T left on the fixed depth, and the certificate of its model rule.
+// The level search through run_search: answers, the scan's whole scales of Clifford+T
+// before its first answer, stopping, the split without a scan answer, and the certificate of
+// its model rule on Clifford+T.
 
 #include "fixtures.hpp"
 #include "oracles.hpp"
@@ -111,6 +112,35 @@ TEST_CASE("the level search answers within epsilon and never above its first ans
 }
 
 TEST_CASE(
+    "before the first answer the scan walks whole scales of Clifford+T, the first holding "
+    "a near-exact target's word") {
+    const GateSet g = GateSet::clifford_t();
+    for (size_t i = 0; i < 4; ++i) {
+        INFO("calibration target ", i);
+        const SearchResult r =
+            search_at(1e-6, level_settings(kFineDefaultRate), calibration_targets()[i], g);
+        for (const SearchLog& e : r.log) {
+            if (e.prefix_scale) continue;
+            CHECK(e.sub == 0);
+            if (e.best_cost) break;
+        }
+    }
+    // a 7-T word moved by eps / 3
+    const double eps = 1e-10;
+    const Unitary V =
+        unitary_of(mul(letters_multiplied("SHTHTHTSHTHTHTSHT"), rotation(eps / 3, 'z')));
+    const SearchResult r = search_at(eps, level_settings(kFineDefaultRate), V, g);
+    const int L = levels_per_scale(g);
+    const int first_scale = level_at(SearchRegion(eps, g).first_level(L), L).K;
+    const auto hit = std::find_if(r.log.begin(), r.log.end(),
+                                  [](const SearchLog& e) { return e.best_cost.has_value(); });
+    REQUIRE(hit != r.log.end());
+    CHECK(hit->scale == first_scale);
+    CHECK(hit->sub == 0);
+    CHECK(*hit->best_cost <= 7);
+}
+
+TEST_CASE(
     "the level search stops sooner at a higher rate and at its first answer at an "
     "unbounded one") {
     const Unitary& V = calibration_targets()[5];
@@ -190,25 +220,7 @@ TEST_CASE("before the first answer the split leaves out levels its set-ups would
     }
 }
 
-TEST_CASE("Clifford+T keeps the fixed depth under level_search") {
-    StageSettings fixed = level_settings(3.0);
-    fixed.level_search = false;
-    for (size_t i = 0; i < 3; ++i) {
-        INFO("calibration target ", i);
-        const Unitary& V = calibration_targets()[i];
-        const SearchResult a = search_at(1e-4, level_settings(3.0), V, GateSet::clifford_t());
-        const SearchResult b = search_at(1e-4, fixed, V, GateSet::clifford_t());
-        CHECK(best_cost(a.best) == best_cost(b.best));
-        REQUIRE(a.log.size() == b.log.size());
-        for (size_t j = 0; j < a.log.size(); ++j) {
-            CHECK(a.log[j].scale == b.log[j].scale);
-            CHECK(a.log[j].sub == b.log[j].sub);
-            CHECK(a.log[j].points == b.log[j].points);
-        }
-    }
-}
-
-TEST_CASE("on Clifford+T the model rule's level search walks on to a certificate") {
+TEST_CASE("on Clifford+T the model rule's level search certifies optimal answers") {
     // a certified answer is optimal, so it agrees with a certified answer of the fixed rule
     int certified = 0;
     for (size_t i = 0; i < 6; ++i) {

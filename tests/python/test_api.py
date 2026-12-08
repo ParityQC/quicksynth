@@ -206,9 +206,11 @@ def test_fast_walks_a_prefix_of_the_default_walks(gateset: str, eps: float) -> N
 
 @pytest.mark.parametrize("gateset", ["sqrt_t", "clifford_t"])
 def test_fast_walks_the_finer_levels(gateset: str) -> None:
-    """fast keeps the finer levels on: on Clifford+sqrt(T) the log holds walks of
-    sublattices (sub > 0), as with fine_levels=True, and every answer is within
-    epsilon; fine_levels=False walks whole scales; Clifford+T is unchanged.
+    """fast keeps the finer levels on: its walks are those of fine_levels=True,
+    and every answer is within epsilon. On Clifford+sqrt(T) the log holds walks
+    of sublattices (sub > 0); Clifford+T walks whole scales to its first answer
+    and finer levels only past it, where worth it. fine_levels=False walks whole
+    scales.
     """
     assert sq.SynthesisConfig().fine_levels is None
     assert sq.SynthesisConfig(fine_levels=1).fine_levels is True  # type: ignore[arg-type]
@@ -225,10 +227,9 @@ def test_fast_walks_the_finer_levels(gateset: str) -> None:
             for x in (r, f)
         ]
         assert r.word == f.word and untimed[0] == untimed[1]
-        assert any(e.get("sub", 0) > 0 for e in r.log) == (gateset == "sqrt_t")
+        if gateset == "sqrt_t":
+            assert any(e.get("sub", 0) > 0 for e in r.log)
         assert not any(e.get("sub", 0) > 0 for e in w.log)
-        if gateset == "clifford_t":
-            assert r.word == w.word
 
 
 def test_fine_levels_without_fast() -> None:

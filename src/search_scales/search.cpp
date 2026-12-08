@@ -123,12 +123,13 @@ void Search::walk_scan(int l) {
     }
 }
 
-double Search::scan_bound(int K) const {
-    return static_cast<double>(integer_scale_bound(settings_.gateset, settings_.price, K));
+double Search::scan_bound(int l) const {
+    return static_cast<double>(
+        integer_level_bound(settings_.gateset, settings_.price, l, settings_.levels));
 }
 
-bool Search::stop_scan_at(int K) {
-    const double bound = scan_bound(K);
+bool Search::stop_scan_at(int l) {
+    const double bound = scan_bound(l);
     if (scan_.best && bound >= static_cast<double>(scan_.best->cost.value)) {
         scan_.certified = true;
         return true;
@@ -141,13 +142,15 @@ bool Search::stop_scan_at(int K) {
 }
 
 void Search::conclude_scan() {
-    if (!scan_.last_full_scale) return;
-    const double bound_next = scan_bound(*scan_.last_full_scale + 1);
-    if (!scan_.best) {
+    if (!scan_.last_level) return;
+    const double bound_next = scan_bound(*scan_.last_level + 1);
+    // the search's answer: the split's where it is cheaper
+    const std::optional<int64_t> answer = best_cost();
+    if (!answer) {
         scan_.lower_bound = bound_next;
         return;
     }
-    const double best = static_cast<double>(scan_.best->cost.value);
+    const double best = static_cast<double>(*answer);
     scan_.lower_bound = std::min(best, bound_next);
     scan_.certified = scan_.certified || bound_next >= best;
 }

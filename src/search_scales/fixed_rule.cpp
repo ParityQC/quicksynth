@@ -113,9 +113,8 @@ void scan_fixed(Search& search) {
     const SearchSettings& s = search.settings();
     int levels_after_hit = 0;
     for (int l = search.first_level();; ++l) {
+        if (search.stop_scan_at(l)) break;
         const LatticeLevel level = level_at(l, s.levels);
-        const int K = level.K;  // the scale of every element not yet walked
-        if (search.stop_scan_at(K)) break;
         const std::optional<Enumerator::Hit>& best = search.scan().best;
         const double est = search.lattice().estimate_points(level);
         if (s.scan.rate && best &&

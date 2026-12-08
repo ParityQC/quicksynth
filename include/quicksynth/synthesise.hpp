@@ -85,17 +85,17 @@ class QuickSynth {
         bool verbose = false;              // print progress
         // stage 1 (policy.hpp)
         StoppingRule stopping_rule = StoppingRule::fixed;
-        // rate rule at kFastRate in the scan and the split, every stage, and
-        // the level search at kFineFastRate instead of kFineDefaultRate
+        // rate rule at kFastRate in the scan and the split, every stage, and on
+        // Clifford+sqrt(T) the level search at kFineFastRate instead of kFineDefaultRate
         bool fast = false;
         // rate rule at this rate in the scan, the split and the level search instead (over
         // `fast`)
         std::optional<double> rate;
         bool partial_walk = false;  // SearchSettings::Split::partial
         // finer levels (StageSettings::Scan::fine_levels) on Clifford+sqrt(T), and on Clifford+T
-        // under the model stopping rule; none: on
+        // under the level search; none: on
         std::optional<bool> fine_levels;
-        // finer levels on Clifford+sqrt(T): the level search; false: the fixed depth below
+        // finer levels: the level search; false: the fixed depth below (Clifford+T: whole scales)
         bool level_search = true;
         bool skip_setup_levels = true;                  // SearchSettings::LevelSearch
         std::optional<int> extra_levels, split_levels;  // none: the same depth as scales

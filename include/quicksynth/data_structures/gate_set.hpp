@@ -27,7 +27,7 @@ struct GateSet {
     // "sqrt_t" or "clifford_t"; std::invalid_argument for any other name.
     static GateSet from_name(const std::string& name);
     bool is_clifford_sqrt_t() const { return step == 1; }
-    bool is_clifford_t() const { return step == 2; }
+    bool is_clifford_t() const { return !is_clifford_sqrt_t(); }
     const char* name() const { return is_clifford_sqrt_t() ? "sqrt_t" : "clifford_t"; }
 
     int degree() const { return 8 / step; }

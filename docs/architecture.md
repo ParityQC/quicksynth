@@ -65,8 +65,8 @@ synthesise(U, eps)                                       synthesise.cpp
       |- SPLIT, unless the scan certified                search_scales/search.cpp
       |    prefixes P of scale k, cheapest first         data_structures/prefix_sets.cpp
       |    x remainders R: ENUMERATOR(K - k) around P^-1 V
-      |- (finer levels on Clifford+sqrt(T), or the model  search_scales/level_search.cpp
-      |   rule: SCAN and SPLIT interleaved level by level)
+      |- (finer levels: SCAN and SPLIT interleaved        search_scales/level_search.cpp
+      |   level by level)
       '- the cheaper of the two answers
      winner -> WORD (once)                               exact_synthesis/descent.cpp,
                                                          exact_synthesis/normal_form.cpp
@@ -87,8 +87,10 @@ synthesise, on Clifford+sqrt(T): the Clifford+T          synthesise.cpp
 - The scan starts at the first scale that can hold an element within ε and
   walks on while the [stopping rule](#stopping-rule) allows. No element of scale
   K or deeper costs less than t (2K - 3) on Clifford+T, or on Clifford+√T the
-  least t n_T + q n_Q with 2 n_T + 3 n_Q >= 4K - 7 (`scale_bound.hpp`). Once that
-  bound reaches the best cost, the scan stops, and its answer is optimal.
+  least t n_T + q n_Q with 2 n_T + 3 n_Q >= 4K - 7 (`scale_bound.hpp`). On
+  Clifford+T at two levels per scale the bound is per level: no element new at
+  level l costs less than t (l - 2). Once the bound reaches the best cost, the
+  scan stops, and the answer is optimal.
 - The split factors an element of scale K as P R, with P of scale k, R of scale
   K - k and d(R, P^-1 V) = d(U, V). For the cheapest prefixes P it runs the
   enumerator at scale K - k around P^-1 V. It is a heuristic, since an element
@@ -301,26 +303,29 @@ the best cost exceeds `rate` times the scale's predicted time at
 `reference_throughput`. The scan walks at most `extra_scales` scales past the
 first answer. Below `split_below` the split walks `kFixedSplitScales` scales.
 
-On Clifford+√T the fixed rule searches finer levels by default, four per scale
-(`fine_levels`). The level search (`level_search.hpp`) interleaves the scan and the
-split level by level. After the first answer, each round values the scan's next
-levels and, for each of the split's prefixes, the composite levels past its own
-last, at the expected saving minus the rate times the predicted time. A prefix
-saves the gates it reaches first: those whose normal form starts with it and
-with no longer prefix of the set. The round walks the scan's best level or the
-split's batch of the `kPrefixBatch` most valuable prefixes, each to its own
-level, whichever is worth more, and stops when neither has positive value.
-The expected saving comes from the census of normal forms (`level_gain.hpp`).
-Where the price has no census (`has_census`), the fixed rule walks the
-finer levels instead.
+The fixed rule searches finer levels by default (`fine_levels`), four per scale
+on Clifford+√T and two on Clifford+T. The level search (`level_search.hpp`)
+interleaves the scan and the split level by level. Before the first answer the
+scan walks its levels in order, on Clifford+T whole scales only: there a finer
+level, walked first, answers too seldom to repay its walk. After the first
+answer, each round values the scan's next levels and, for each of the split's
+prefixes, the composite levels past its own last, at the expected saving minus
+the rate times the predicted time. A prefix saves the gates it reaches first:
+those whose normal form starts with it and with no longer prefix of the set. The
+round walks the scan's best level or the split's batch of the `kPrefixBatch`
+most valuable prefixes, each to its own level, whichever is worth more, and
+stops when neither has positive value. The expected saving comes from the census
+of normal forms (`level_gain.hpp`). Where the price has no census
+(`has_census`), the fixed rule walks the finer levels instead, on Clifford+T
+whole scales. On Clifford+T the answer is certified once the level bound of the
+scan's next level, t (l - 2), reaches it, and `fast` keeps the default rate:
+there no rate buys time without dearer answers.
 
 The model rule is the level search on either gate set, which values the split
-after the scan's answer at every ε, not only below `split_below`. On Clifford+√T
-it is otherwise the fixed rule's default search. On Clifford+T it walks two
-levels per scale, and after its rounds walks the scan on while the fixed rule's
-rate test allows, to the scale bound that certifies its answer. Both gate sets
-price a walk with the curve of `walk_seconds`; the Clifford+T curve is the
-Clifford+√T one times the measured speed ratio of their walks.
+after the scan's answer at every ε, not only below `split_below`. It is
+otherwise the fixed rule's default search. Both gate sets price a walk with the
+curve of `walk_seconds`; the Clifford+T curve is the Clifford+√T one times the
+measured speed ratio of their walks.
 
 ## Bit for bit
 

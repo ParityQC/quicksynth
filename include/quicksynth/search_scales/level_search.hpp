@@ -10,8 +10,12 @@
 // The level search: the scan and the prefix split on finer levels
 // (SearchRegion::first_level), interleaved level by level.
 //
-// Before the first answer the scan walks its levels in order, as the fixed rule's
-// scan does. Without a scan answer the split walks the levels past the scan's last,
+// Before the first answer the scan walks its levels in order. On Clifford+T it walks
+// whole scales (sub 0), each holding its finer levels' elements, and a finer level only
+// where its whole scale is over the point budget: walked first, a finer level answers
+// too seldom to repay its walk (on 146 targets 14-25% at 1e2..1e4 points, for 35-45%
+// of the scale's walk time).
+// Without a scan answer the split walks the levels past the scan's last,
 // trying the prefix sets in order as the fixed rule's split does. With
 // skip_setup_levels it leaves out a level whose LLL set-ups would take longer than
 // its walks, since the next level holds its elements, unless the next level is
@@ -25,8 +29,9 @@
 // of largest positive value, each to its most valuable level, priced together.
 // The round walks the scan's level or the batch, whichever is worth more (ties
 // to the scan); the search stops when neither is worth its time. Candidates stop
-// at the point budgets and where a scale bound reaches the best cost. Split
-// candidates after a scan answer only below split.below.
+// at the point budgets and where a bound reaches the best cost: the scan's level
+// bound, the split's scale bound (scale_bound.hpp). Split candidates after a scan
+// answer only below split.below.
 //
 // Every answer is a walked element, checked against epsilon.
 #pragma once

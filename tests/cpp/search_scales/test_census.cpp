@@ -8,8 +8,8 @@
 // ===----------------------------------------------------------------------===//
 
 // The census against golden_window.json (tests/fixtures/make_window.py), the integer scale
-// bound against the census, the cumulative census against the census and its cache, and
-// which prices have a census.
+// and level bounds against the census, the cumulative census against the census and its
+// cache, and which prices have a census.
 
 #include "fixtures.hpp"
 #include "oracles.hpp"
@@ -82,6 +82,24 @@ TEST_CASE("the integer bound is the census minimum") {
         for (int K = 0; K < kmax - 6; ++K)
             CHECK(integer_scale_bound(g, price, K) ==
                   *std::min_element(least.begin() + K, least.end()));
+    }
+}
+
+TEST_CASE("on Clifford+T the level bound is the census minimum per level") {
+    const GateSet g = GateSet::clifford_t();
+    for (const int64_t t : {1, 3}) {
+        const Price price = Price::clifford_t(t);
+        const Census census(g, price, 20);
+        for (int l = 0; l < census.levels(); ++l) {
+            INFO("t ", t, " level ", l);
+            int64_t c = 0;
+            while (c <= census.cost_cap() && census.count(l, c) == 0) ++c;
+            if (c > census.cost_cap()) continue;  // no gate is new at level 1
+            CHECK(integer_level_bound(g, price, l, 2) == c);
+        }
+        // whole scales: the scale bound
+        for (int K = 0; K < 20; ++K)
+            CHECK(integer_level_bound(g, price, K, 1) == integer_scale_bound(g, price, K));
     }
 }
 

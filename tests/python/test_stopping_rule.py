@@ -89,19 +89,24 @@ def test_below_split_below_the_model_rule_is_the_sqrt_t_default_search(
         assert _walks(runs[0], points=True) == _walks(runs[1], points=True)
 
 
-def test_on_clifford_t_the_model_stopping_rule_walks_finer_levels(
+def test_on_clifford_t_the_level_search_walks_finer_levels_past_its_first_answer(
     calibration_targets: list[np.ndarray],
 ) -> None:
-    V = calibration_targets[1]
-    r = sq.synthesise(V, 1e-4, gateset="clifford_t", stopping_rule="model")
-    fixed = sq.synthesise(V, 1e-4, gateset="clifford_t", stopping_rule="fixed")
-    assert r.distance <= 1e-4 and r.n_q == 0
-    if r.certified and fixed.certified:
-        assert r.cost == fixed.cost
-    scans = [e for e in r.log if e["search"] == "scan"]
-    assert scans and all(e["stage"] == 1 for e in r.log)
-    assert any("sub" in e for e in scans)
-    assert not any("sub" in e for e in fixed.log)
+    """Whole scales up to the first answer, then finer levels where worth it: target 10
+    at 1e-4 walks one."""
+    V = calibration_targets[10]
+    whole = sq.synthesise(V, 1e-4, gateset="clifford_t", fine_levels=False)
+    assert not any("sub" in e for e in whole.log)
+    for rule in ("fixed", "model"):
+        r = sq.synthesise(V, 1e-4, gateset="clifford_t", stopping_rule=rule)
+        assert r.distance <= 1e-4 and r.n_q == 0
+        if r.certified and whole.certified:
+            assert r.cost == whole.cost
+        scans = [e for e in r.log if e["search"] == "scan"]
+        assert scans and all(e["stage"] == 1 for e in r.log)
+        first = next(k for k, e in enumerate(scans) if e["best_cost"] is not None)
+        assert not any("sub" in e for e in scans[: first + 1])
+        assert any("sub" in e for e in scans[first + 1 :])
     # log is not serialised
     assert "log" not in r.as_dict()
 

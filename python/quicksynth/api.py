@@ -235,7 +235,7 @@ class SynthesisResult:
     """Requested tolerance."""
     certified: bool
     """True if the search proved no cheaper word exists (on Clifford+T: the scan
-    reached the scale bound, or stage 0 its level bound on an exactly
+    reached the level bound, or stage 0 its level bound on an exactly
     Clifford-diagonal target); otherwise ``cost`` is an upper bound."""
     method: str
     """``"quicksynth"``."""
@@ -260,8 +260,8 @@ class SynthesisResult:
     ``candidates``, ``solvable``, ``undecided``, ``capped`` and ``pricings``."""
     search: dict[str, Any] | None = field(default=None, compare=False, repr=False)
     """Answering-stage summary; not compared or serialised. Keys: ``scales``,
-    ``first_hit_scale``, ``last_full_scale``, ``lower_bound`` (from fully walked
-    scales), ``estimated_points``, ``scan_cost``, ``scan_certified``,
+    ``first_hit_scale``, ``last_full_scale``, ``lower_bound`` (from the levels
+    walked), ``estimated_points``, ``scan_cost``, ``scan_certified``,
     ``split_ran``, ``source`` (``"scan"``, ``"split"``, ``"rotation"`` or
     ``"clifford_t"``: on Clifford+sqrt(T), a cheaper pure-T word from the
     Clifford+T scan)."""

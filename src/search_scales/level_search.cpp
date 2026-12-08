@@ -9,7 +9,6 @@
 
 #include "quicksynth/search_scales/level_search.hpp"
 
-#include "quicksynth/search_scales/fixed_rule.hpp"
 #include "quicksynth/search_scales/level_gain.hpp"
 #include "quicksynth/search_scales/scale_bound.hpp"
 #include "quicksynth/search_scales/time_model.hpp"
@@ -76,7 +75,7 @@ class LevelSearchRun {
     explicit LevelSearchRun(Search& search)
         : search_(search), setup_(setup_seconds(search.settings().gateset)) {}
 
-    // Before the first answer: the scan's levels in order.
+    // Before the first answer: the scan's levels in order, on Clifford+T its whole scales.
     void scan_until_answer();
     // Without a scan answer: the split's levels past the scan's, each prefix set in turn.
     void split_until_answer();
@@ -84,9 +83,6 @@ class LevelSearchRun {
     // After it: the scan's most valuable level or the split's most valuable batch
     // of prefix walks, while one is worth its time.
     void walk_while_worth_it();
-    // Then, on Clifford+T, whose answer carries a certificate: the scan's levels on to the
-    // scale whose bound reaches its answer, while the fixed rule's rate test allows.
-    void walk_to_certificate();
 
   private:
     void walk_scan(int l);
@@ -159,6 +155,12 @@ void LevelSearchRun::scan_until_answer() {
     scan_ = Progress{first - 1};
     for (int l = first;; ++l) {
         if (estimate_walk_points(l) > s.scan.point_budget) break;
+        // on Clifford+T a finer level only where its whole scale, which holds its elements, is
+        // over budget
+        const LatticeLevel at = level_at(l, s.levels);
+        if (s.gateset.is_clifford_t() && at.sub > 0 &&
+            estimate_walk_points(s.levels * at.K) <= s.scan.point_budget)
+            continue;
         walk_scan(l);
         if (search_.scan().best) break;
     }
@@ -215,21 +217,6 @@ void LevelSearchRun::walk_while_worth_it() {
     }
 }
 
-void LevelSearchRun::walk_to_certificate() {
-    const SearchSettings& s = search_.settings();
-    // does only concern the Clifford + T case
-    if (s.gateset.is_clifford_sqrt_t() || !search_.scan().best) return;
-    for (int l = scan_.level + 1;; ++l) {
-        const LatticeLevel level = level_at(l, s.levels);
-        if (search_.stop_scan_at(level.K)) return;
-        const double est = search_.lattice().estimate_points(level);
-        if (est > s.scan.point_budget) return;
-        const int64_t best = search_.best_cost().value();
-        if (s.scan.rate && !fixed_worth_it(est, best, *s.scan.rate, s.scan.throughput)) return;
-        walk_scan(l);
-    }
-}
-
 // The split after the first answer: on the set that answered, else on the first with
 // prefixes; none without the split, which after a scan answer runs only below split.below.
 void LevelSearchRun::choose_split_after_answer() {
@@ -273,15 +260,15 @@ bool LevelSearchRun::walk_round() {
 }
 
 // The scan's level past cov of largest positive value, short of its point budget and of the
-// scale whose bound reaches `best`.
+// level whose bound reaches `best`.
 std::optional<ScanCandidate> LevelSearchRun::most_valuable_scan_level(int64_t best) const {
     const SearchSettings& s = search_.settings();
     const int cov = scan_.level;
     const std::vector<int> depths = prefix_depths();
     std::optional<ScanCandidate> pick;
     for (int a = cov + 1;; ++a) {
-        const auto [K, sub] = level_at(a, s.levels);
-        if (search_.scan_bound(K) >= static_cast<double>(best)) break;
+        if (search_.scan_bound(a) >= static_cast<double>(best)) break;
+        const int sub = level_at(a, s.levels).sub;
         const double walk_est = estimate_walk_points(a);
         if (walk_est > s.scan.point_budget) break;
         const double seconds = GateSet::kDeterminantClasses * (walk_seconds(s.gateset, walk_est) +
@@ -386,7 +373,6 @@ void search_levels(Search& search) {
     run.split_until_answer();
     if (!run.answered()) return;
     run.walk_while_worth_it();
-    run.walk_to_certificate();
 }
 
 }  // namespace quicksynth

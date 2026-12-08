@@ -165,7 +165,9 @@ TEST_CASE("fast runs LevelSearch at its own rate in every stage") {
         INFO(g.name());
         CHECK(first(g, std::nullopt).scan.rate == kFastRate);
         CHECK(first(g, std::nullopt).split_rate == kFastRate);
-        CHECK(first(g, std::nullopt).level_search_rate == kFineFastRate);
+        // on Clifford+T no rate buys time without dearer answers: fast keeps the default
+        CHECK(first(g, std::nullopt).level_search_rate ==
+              (g.is_clifford_sqrt_t() ? kFineFastRate : kFineDefaultRate));
         // an explicit rate wins
         CHECK(first(g, 2.0).scan.rate == 2.0);
         CHECK(first(g, 2.0).level_search_rate == 2.0);
@@ -210,12 +212,30 @@ TEST_CASE("finer levels are on unless fine_levels is false") {
     CHECK(!whole.scan.fine_levels);
     CHECK(whole.scan.rate == kFastRate);
     CHECK(whole.split_rate == kFastRate);
-    // Clifford+T's fixed rule never walks finer levels, its model rule does
+    // Clifford+T walks finer levels under its level search, the default, and whole scales
+    // under its fixed rule: with fine_levels or level_search false, or without a census
+    const auto rule = [](const StageSettings& stage) {
+        return Search(stage_search(stage, 1e-6, nullptr), calibration_targets()[0])
+            .settings()
+            .rule;
+    };
     for (const bool fast : {false, true})
-        for (const std::optional<bool> f : {std::optional<bool>{}, std::optional<bool>{true}})
-            CHECK(!fine(GateSet::clifford_t(), fast, f).scan.fine_levels);
+        for (const std::optional<bool> f : {std::optional<bool>{}, std::optional<bool>{true}}) {
+            const StageSettings stage = fine(GateSet::clifford_t(), fast, f);
+            CHECK(stage.scan.fine_levels);
+            CHECK(rule(stage) == SearchRule::levels);
+        }
+    CHECK(!fine(GateSet::clifford_t(), false, false).scan.fine_levels);
     QuickSynth::Settings t;
     t.gateset = GateSet::clifford_t();
+    t.level_search = false;
+    CHECK(!QuickSynth(t).first_stage(1e-6).scan.fine_levels);
+    CHECK(rule(QuickSynth(t).first_stage(1e-6)) == SearchRule::fixed);
+    t.level_search = true;
+    t.price = Price{1000000, 3};
+    CHECK(!QuickSynth(t).first_stage(1e-6).scan.fine_levels);
+    // the model stopping rule too, unless fine_levels is false
+    t.price = Price::clifford_t(1);
     t.stopping_rule = StoppingRule::model;
     CHECK(QuickSynth(t).first_stage(1e-6).scan.fine_levels);
     t.fine_levels = false;

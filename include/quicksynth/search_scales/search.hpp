@@ -100,9 +100,9 @@ struct ScanState {
     std::optional<int> first_hit_scale, first_hit_level;
     std::optional<int> last_full_scale;  // the deepest scale walked in full
     std::optional<int> last_level;
-    bool certified = false;          // the scale bound reached the answer
+    bool certified = false;          // the bound reached the search's answer
     bool incumbent_reached = false;  // stopped where the scale bound reached the incumbent
-    double lower_bound = 0.0;        // on the optimum, from the last full scale
+    double lower_bound = 0.0;        // on the optimum, from the last level
     double estimated_points = 0.0;
     std::vector<int> scales;  // the scale of every walk
 };
@@ -137,12 +137,13 @@ class Search {
     // Walks both determinant classes of level l.
     void walk_scan(int l);
     const ScanState& scan() const { return scan_; }
-    // Lower bound on the cost of scale K and deeper, c_int(K) (scale_bound.hpp).
-    double scan_bound(int K) const;
-    // Stops the scan before scale K where its bound reaches the best cost (certified) or the
+    // Lower bound on the cost of level l and deeper (integer_level_bound, scale_bound.hpp).
+    double scan_bound(int l) const;
+    // Stops the scan before level l where its bound reaches the best cost (certified) or the
     // incumbent (incumbent_reached); returns whether it did.
-    bool stop_scan_at(int K);
-    // The lower bound and certificate from the last full scale; repeatable.
+    bool stop_scan_at(int l);
+    // The lower bound from the last level, and whether it certifies the search's answer,
+    // the scan's or a cheaper split's; repeatable.
     void conclude_scan();
 
     // --- the split
