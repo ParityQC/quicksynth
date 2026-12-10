@@ -68,22 +68,22 @@ class SynthesisConfig:
     second, in the scan and, under the fixed stopping rule, the split: on whole
     scales no walk past the first answer whose predicted time exceeds about 1 s at
     cost 50. Faster near a split scale's point budget, at a slightly higher cost.
-    With ``fine_levels`` LevelSearch's rate is ``POLICY.fine_fast_rate``."""
+    With ``fine_levels`` LevelSearch's rate is ``POLICY.fine_fast_rate(epsilon)``."""
     rate: float | None = None
     """Magic states a walk past the first answer must save per second of its
     predicted time; a positive number. Sets the trade between cost and runtime
     directly, in place of the rates of the default and of ``fast``: larger is
     faster and dearer. It is LevelSearch's rate on Clifford+sqrt(T) (default
-    ``POLICY.fine_rate``, ``POLICY.fine_fast_rate`` with ``fast``) and the rate
-    rule's on whole scales (``POLICY.rate``, ``POLICY.fast_rate``); a value
+    ``POLICY.fine_rate``, ``POLICY.fine_fast_rate(epsilon)`` with ``fast``) and
+    the rate rule's on whole scales (``POLICY.rate``, ``POLICY.fast_rate``); a value
     tuned for one does not carry over to the other. ``fast`` still sets stage 0's
     ``rotation_solvable``."""
     fine_levels: bool | None = None
     """Clifford+sqrt(T): search the four finer levels of each denominator scale
     (sublattices delta^sub, delta = 1 - zeta16) and, past the first answer, walk
     the scan or split level whose expected saving most exceeds the rate times
-    its predicted time, ``POLICY.fine_rate`` (``POLICY.fine_fast_rate`` with
-    ``fast``). ``None`` is on; ``False`` walks whole scales only, at
+    its predicted time, ``POLICY.fine_rate`` (``POLICY.fine_fast_rate(epsilon)``
+    with ``fast``). ``None`` is on; ``False`` walks whole scales only, at
     ``POLICY.rate`` (``POLICY.fast_rate`` with ``fast``). No effect on
     Clifford+T. Only stages under the fixed stopping rule use finer levels: with
     ``stopping_rule="model"`` the first stage walks whole scales."""

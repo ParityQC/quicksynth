@@ -1,5 +1,5 @@
 {
- "source": "paper figures-v3 2c27842 (figures-v4-final), campaign_v3; QuickSynth re-run on the final stack (quicksynth bench-stack ff60321 = main 5382d33 + leaf-test-order + cap-double-double), 26 Nov 2026; baselines from their earlier records",
+ "source": "paper figures-v3 2c27842 (figures-v4-final), campaign_v3; QuickSynth re-run on the final stack (quicksynth bench-stack ff60321 = main 5382d33 + leaf-test-order + cap-double-double), 26 Nov 2026; baselines from their earlier records; Clifford+sqrt(T) QuickSynth re-run on feature/precision-rate (6c20703 + the issue #19 patch) on an Apple M2, 30 Nov 2026, the fast setting from 1e-5 up again on 1 Dec 2026 with its rate 24 there: costs measured, times the recorded ones scaled by its CPU time over main bd3f82b's on the same targets and machine; the Clifford+sqrt(T) workload columns keep the earlier record",
  "compile": [
   {
    "gate_set": "clifford_t",
@@ -144,10 +144,10 @@
    "bound": 47.2016,
    "points": {
     "quicksynth": {
-     "hours": 191.493,
-     "cost": 48.95,
-     "se": 0.182228,
-     "percent": -7.833
+     "hours": 128.858,
+     "cost": 48.99,
+     "se": 0.173784,
+     "percent": -7.757
     },
     "cyclosynth": {
      "hours": 1204.25,
@@ -156,10 +156,10 @@
      "percent": 0.0
     },
     "quicksynth_fast": {
-     "hours": 42.3431,
-     "cost": 50.24,
-     "se": 0.229677,
-     "percent": -5.404
+     "hours": 19.0385,
+     "cost": 50.26,
+     "se": 0.226355,
+     "percent": -5.366
     }
    },
    "front": [
@@ -626,375 +626,375 @@
       "epsilon": 0.001,
       "above_bound": 0.4717,
       "se": 0.123,
-      "cpu_seconds": 0.005383
+      "cpu_seconds": 0.003432
      },
      {
       "epsilon": 0.000681292,
-      "above_bound": 0.4207,
+      "above_bound": 0.421,
       "se": 0.101,
-      "cpu_seconds": 0.007813
+      "cpu_seconds": 0.007312
      },
      {
       "epsilon": 0.000464159,
-      "above_bound": 0.3982,
-      "se": 0.0862,
-      "cpu_seconds": 0.005042
+      "above_bound": 0.398,
+      "se": 0.086,
+      "cpu_seconds": 0.005298
      },
      {
       "epsilon": 0.000316228,
-      "above_bound": 0.2774,
+      "above_bound": 0.277,
       "se": 0.104,
-      "cpu_seconds": 0.006664
+      "cpu_seconds": 0.004967
      },
      {
       "epsilon": 0.000215443,
-      "above_bound": -0.04608,
+      "above_bound": -0.046,
       "se": 0.124,
-      "cpu_seconds": 0.00831
+      "cpu_seconds": 0.007844
      },
      {
       "epsilon": 0.00014678,
-      "above_bound": 0.2837,
+      "above_bound": 0.284,
       "se": 0.146,
-      "cpu_seconds": 0.009152
+      "cpu_seconds": 0.008339
      },
      {
       "epsilon": 0.0001,
-      "above_bound": 0.2124,
+      "above_bound": 0.212,
       "se": 0.131,
-      "cpu_seconds": 0.007735
+      "cpu_seconds": 0.006934
      },
      {
       "epsilon": 6.81292e-05,
-      "above_bound": 0.1452,
+      "above_bound": 0.145,
       "se": 0.118,
-      "cpu_seconds": 0.01408
+      "cpu_seconds": 0.0125
      },
      {
       "epsilon": 4.64159e-05,
-      "above_bound": 0.2595,
+      "above_bound": 0.259,
       "se": 0.121,
-      "cpu_seconds": 0.01334
+      "cpu_seconds": 0.01245
      },
      {
       "epsilon": 3.16228e-05,
-      "above_bound": 0.2771,
+      "above_bound": 0.277,
       "se": 0.113,
-      "cpu_seconds": 0.01642
+      "cpu_seconds": 0.016
      },
      {
       "epsilon": 2.15443e-05,
-      "above_bound": 0.3957,
-      "se": 0.127,
-      "cpu_seconds": 0.02674
+      "above_bound": 0.421,
+      "se": 0.12,
+      "cpu_seconds": 0.02349
      },
      {
       "epsilon": 1.4678e-05,
-      "above_bound": 0.4777,
+      "above_bound": 0.478,
       "se": 0.12,
-      "cpu_seconds": 0.02382
+      "cpu_seconds": 0.01839
      },
      {
       "epsilon": 1e-05,
-      "above_bound": 0.4224,
+      "above_bound": 0.422,
       "se": 0.118,
-      "cpu_seconds": 0.04291
+      "cpu_seconds": 0.0409
      },
      {
       "epsilon": 6.81292e-06,
-      "above_bound": 0.2566,
-      "se": 0.107,
-      "cpu_seconds": 0.08194
+      "above_bound": 0.232,
+      "se": 0.101,
+      "cpu_seconds": 0.05158
      },
      {
       "epsilon": 4.64159e-06,
-      "above_bound": 0.3734,
-      "se": 0.132,
-      "cpu_seconds": 0.1152
+      "above_bound": 0.298,
+      "se": 0.126,
+      "cpu_seconds": 0.05742
      },
      {
       "epsilon": 3.16228e-06,
-      "above_bound": 0.04896,
-      "se": 0.0926,
-      "cpu_seconds": 0.0541
+      "above_bound": 0.049,
+      "se": 0.093,
+      "cpu_seconds": 0.06751
      },
      {
       "epsilon": 2.15443e-06,
-      "above_bound": 0.1544,
-      "se": 0.132,
-      "cpu_seconds": 0.1382
+      "above_bound": 0.129,
+      "se": 0.131,
+      "cpu_seconds": 0.07297
      },
      {
       "epsilon": 1.4678e-06,
-      "above_bound": 0.3294,
-      "se": 0.149,
-      "cpu_seconds": 0.1736
+      "above_bound": 0.304,
+      "se": 0.147,
+      "cpu_seconds": 0.1481
      },
      {
       "epsilon": 1e-06,
-      "above_bound": 0.3826,
-      "se": 0.128,
-      "cpu_seconds": 0.16
+      "above_bound": 0.308,
+      "se": 0.118,
+      "cpu_seconds": 0.1515
      },
      {
       "epsilon": 6.81292e-07,
-      "above_bound": 0.4158,
-      "se": 0.107,
-      "cpu_seconds": 0.1859
+      "above_bound": 0.266,
+      "se": 0.105,
+      "cpu_seconds": 0.1343
      },
      {
       "epsilon": 4.64159e-07,
-      "above_bound": 0.2896,
-      "se": 0.134,
-      "cpu_seconds": 0.233
+      "above_bound": 0.24,
+      "se": 0.124,
+      "cpu_seconds": 0.1838
      },
      {
       "epsilon": 3.16228e-07,
-      "above_bound": 0.09946,
+      "above_bound": 0.074,
       "se": 0.152,
-      "cpu_seconds": 0.2493
+      "cpu_seconds": 0.1711
      },
      {
       "epsilon": 2.15443e-07,
-      "above_bound": 0.4175,
-      "se": 0.128,
-      "cpu_seconds": 0.2783
+      "above_bound": 0.268,
+      "se": 0.127,
+      "cpu_seconds": 0.1881
      },
      {
       "epsilon": 1.4678e-07,
-      "above_bound": 0.5047,
-      "se": 0.123,
-      "cpu_seconds": 0.2176
+      "above_bound": 0.305,
+      "se": 0.131,
+      "cpu_seconds": 0.1764
      },
      {
       "epsilon": 1e-07,
-      "above_bound": 0.3505,
-      "se": 0.143,
-      "cpu_seconds": 0.2834
+      "above_bound": 0.326,
+      "se": 0.14,
+      "cpu_seconds": 0.2036
      },
      {
       "epsilon": 6.81292e-08,
-      "above_bound": 0.6868,
-      "se": 0.156,
-      "cpu_seconds": 0.4323
+      "above_bound": 0.587,
+      "se": 0.142,
+      "cpu_seconds": 0.32
      },
      {
       "epsilon": 4.64159e-08,
-      "above_bound": 0.6003,
-      "se": 0.098,
-      "cpu_seconds": 0.4889
+      "above_bound": 0.375,
+      "se": 0.072,
+      "cpu_seconds": 0.3719
      },
      {
       "epsilon": 3.16228e-08,
-      "above_bound": 0.8371,
-      "se": 0.13,
-      "cpu_seconds": 0.4847
+      "above_bound": 0.437,
+      "se": 0.107,
+      "cpu_seconds": 0.5589
      },
      {
       "epsilon": 2.15443e-08,
-      "above_bound": 0.8752,
-      "se": 0.141,
-      "cpu_seconds": 0.524
+      "above_bound": 0.475,
+      "se": 0.1,
+      "cpu_seconds": 0.5761
      },
      {
       "epsilon": 1.4678e-08,
-      "above_bound": 1.077,
-      "se": 0.174,
-      "cpu_seconds": 0.4855
+      "above_bound": 0.227,
+      "se": 0.14,
+      "cpu_seconds": 0.4268
      },
      {
       "epsilon": 1e-08,
-      "above_bound": 0.8357,
-      "se": 0.188,
-      "cpu_seconds": 0.575
+      "above_bound": 0.086,
+      "se": 0.172,
+      "cpu_seconds": 0.471
      }
     ],
     "quicksynth_fast": [
      {
       "epsilon": 0.001,
-      "above_bound": 0.4717,
-      "se": 0.123,
-      "cpu_seconds": 0.001794
+      "above_bound": 0.5467,
+      "se": 0.126,
+      "cpu_seconds": 0.001285
      },
      {
       "epsilon": 0.000681292,
-      "above_bound": 0.4207,
+      "above_bound": 0.421,
       "se": 0.101,
-      "cpu_seconds": 0.001971
+      "cpu_seconds": 0.001429
      },
      {
       "epsilon": 0.000464159,
-      "above_bound": 0.4232,
-      "se": 0.0926,
-      "cpu_seconds": 0.002423
+      "above_bound": 0.423,
+      "se": 0.093,
+      "cpu_seconds": 0.001718
      },
      {
       "epsilon": 0.000316228,
-      "above_bound": 0.2774,
-      "se": 0.104,
-      "cpu_seconds": 0.002201
+      "above_bound": 0.302,
+      "se": 0.107,
+      "cpu_seconds": 0.001634
      },
      {
       "epsilon": 0.000215443,
-      "above_bound": -0.02108,
+      "above_bound": -0.021,
       "se": 0.129,
-      "cpu_seconds": 0.002362
+      "cpu_seconds": 0.001663
      },
      {
       "epsilon": 0.00014678,
-      "above_bound": 0.3087,
-      "se": 0.147,
-      "cpu_seconds": 0.002674
+      "above_bound": 0.334,
+      "se": 0.151,
+      "cpu_seconds": 0.001677
      },
      {
       "epsilon": 0.0001,
-      "above_bound": 0.2374,
-      "se": 0.134,
-      "cpu_seconds": 0.002536
+      "above_bound": 0.287,
+      "se": 0.143,
+      "cpu_seconds": 0.001758
      },
      {
       "epsilon": 6.81292e-05,
-      "above_bound": 0.1952,
-      "se": 0.127,
-      "cpu_seconds": 0.00282
+      "above_bound": 0.295,
+      "se": 0.138,
+      "cpu_seconds": 0.001922
      },
      {
       "epsilon": 4.64159e-05,
-      "above_bound": 0.3345,
-      "se": 0.13,
-      "cpu_seconds": 0.003043
+      "above_bound": 0.459,
+      "se": 0.133,
+      "cpu_seconds": 0.002302
      },
      {
       "epsilon": 3.16228e-05,
-      "above_bound": 0.3271,
-      "se": 0.119,
-      "cpu_seconds": 0.003382
+      "above_bound": 0.402,
+      "se": 0.121,
+      "cpu_seconds": 0.00235
      },
      {
       "epsilon": 2.15443e-05,
-      "above_bound": 0.4707,
-      "se": 0.127,
-      "cpu_seconds": 0.004555
+      "above_bound": 0.521,
+      "se": 0.133,
+      "cpu_seconds": 0.003127
      },
      {
       "epsilon": 1.4678e-05,
-      "above_bound": 0.5777,
-      "se": 0.123,
-      "cpu_seconds": 0.005134
+      "above_bound": 0.678,
+      "se": 0.129,
+      "cpu_seconds": 0.003475
      },
      {
       "epsilon": 1e-05,
-      "above_bound": 0.7224,
-      "se": 0.132,
-      "cpu_seconds": 0.006092
+      "above_bound": 0.872,
+      "se": 0.152,
+      "cpu_seconds": 0.003648
      },
      {
       "epsilon": 6.81292e-06,
-      "above_bound": 0.3816,
-      "se": 0.126,
-      "cpu_seconds": 0.005183
+      "above_bound": 0.582,
+      "se": 0.109,
+      "cpu_seconds": 0.009038
      },
      {
       "epsilon": 4.64159e-06,
-      "above_bound": 0.4984,
-      "se": 0.148,
-      "cpu_seconds": 0.009974
+      "above_bound": 0.523,
+      "se": 0.12,
+      "cpu_seconds": 0.01027
      },
      {
       "epsilon": 3.16228e-06,
       "above_bound": 0.299,
-      "se": 0.12,
-      "cpu_seconds": 0.008614
+      "se": 0.109,
+      "cpu_seconds": 0.009495
      },
      {
       "epsilon": 2.15443e-06,
-      "above_bound": 0.4544,
-      "se": 0.158,
-      "cpu_seconds": 0.03445
+      "above_bound": 0.354,
+      "se": 0.147,
+      "cpu_seconds": 0.01222
      },
      {
       "epsilon": 1.4678e-06,
-      "above_bound": 0.5294,
-      "se": 0.168,
-      "cpu_seconds": 0.02394
+      "above_bound": 0.454,
+      "se": 0.157,
+      "cpu_seconds": 0.01287
      },
      {
       "epsilon": 1e-06,
-      "above_bound": 0.6076,
-      "se": 0.14,
-      "cpu_seconds": 0.04454
+      "above_bound": 0.608,
+      "se": 0.135,
+      "cpu_seconds": 0.0193
      },
      {
       "epsilon": 6.81292e-07,
-      "above_bound": 0.6658,
-      "se": 0.123,
-      "cpu_seconds": 0.04984
+      "above_bound": 0.691,
+      "se": 0.121,
+      "cpu_seconds": 0.01617
      },
      {
       "epsilon": 4.64159e-07,
-      "above_bound": 0.5146,
-      "se": 0.136,
-      "cpu_seconds": 0.06366
+      "above_bound": 0.54,
+      "se": 0.133,
+      "cpu_seconds": 0.01786
      },
      {
       "epsilon": 3.16228e-07,
-      "above_bound": 0.4495,
-      "se": 0.189,
-      "cpu_seconds": 0.04071
+      "above_bound": 0.349,
+      "se": 0.172,
+      "cpu_seconds": 0.01689
      },
      {
       "epsilon": 2.15443e-07,
-      "above_bound": 0.9425,
-      "se": 0.151,
-      "cpu_seconds": 0.06343
+      "above_bound": 0.918,
+      "se": 0.148,
+      "cpu_seconds": 0.01756
      },
      {
       "epsilon": 1.4678e-07,
-      "above_bound": 0.8047,
-      "se": 0.139,
-      "cpu_seconds": 0.04761
+      "above_bound": 0.83,
+      "se": 0.134,
+      "cpu_seconds": 0.01303
      },
      {
       "epsilon": 1e-07,
-      "above_bound": 0.7005,
-      "se": 0.145,
-      "cpu_seconds": 0.03262
+      "above_bound": 0.701,
+      "se": 0.149,
+      "cpu_seconds": 0.02305
      },
      {
       "epsilon": 6.81292e-08,
-      "above_bound": 0.9618,
-      "se": 0.177,
-      "cpu_seconds": 0.198
+      "above_bound": 0.862,
+      "se": 0.169,
+      "cpu_seconds": 0.06735
      },
      {
       "epsilon": 4.64159e-08,
-      "above_bound": 0.9003,
-      "se": 0.129,
-      "cpu_seconds": 0.2014
+      "above_bound": 0.825,
+      "se": 0.113,
+      "cpu_seconds": 0.08987
      },
      {
       "epsilon": 3.16228e-08,
-      "above_bound": 1.237,
-      "se": 0.183,
-      "cpu_seconds": 0.3395
+      "above_bound": 1.212,
+      "se": 0.168,
+      "cpu_seconds": 0.09198
      },
      {
       "epsilon": 2.15443e-08,
-      "above_bound": 1.375,
-      "se": 0.195,
-      "cpu_seconds": 0.3423
+      "above_bound": 1.1,
+      "se": 0.172,
+      "cpu_seconds": 0.1041
      },
      {
       "epsilon": 1.4678e-08,
-      "above_bound": 1.202,
-      "se": 0.194,
-      "cpu_seconds": 0.3979
+      "above_bound": 1.027,
+      "se": 0.189,
+      "cpu_seconds": 0.09921
      },
      {
       "epsilon": 1e-08,
-      "above_bound": 0.8857,
-      "se": 0.194,
-      "cpu_seconds": 0.5103
+      "above_bound": 0.961,
+      "se": 0.213,
+      "cpu_seconds": 0.06759
      }
     ]
    },
@@ -1339,377 +1339,377 @@
     "quicksynth": [
      {
       "epsilon": 0.001,
-      "above_bound": 0.6905,
+      "above_bound": 0.691,
       "se": 0.27,
-      "cpu_seconds": 0.001362
+      "cpu_seconds": 0.001366
      },
      {
       "epsilon": 0.000681292,
-      "above_bound": 0.7626,
+      "above_bound": 0.763,
       "se": 0.273,
-      "cpu_seconds": 0.002056
+      "cpu_seconds": 0.002089
      },
      {
       "epsilon": 0.000464159,
-      "above_bound": 0.5875,
+      "above_bound": 0.587,
       "se": 0.27,
-      "cpu_seconds": 0.002047
+      "cpu_seconds": 0.001917
      },
      {
       "epsilon": 0.000316228,
-      "above_bound": 0.5101,
+      "above_bound": 0.51,
       "se": 0.292,
-      "cpu_seconds": 0.002601
+      "cpu_seconds": 0.002591
      },
      {
       "epsilon": 0.000215443,
       "above_bound": 0.35,
       "se": 0.302,
-      "cpu_seconds": 0.001859
+      "cpu_seconds": 0.001794
      },
      {
       "epsilon": 0.00014678,
-      "above_bound": 0.2531,
+      "above_bound": 0.253,
       "se": 0.307,
-      "cpu_seconds": 0.00227
+      "cpu_seconds": 0.002281
      },
      {
       "epsilon": 0.0001,
-      "above_bound": 0.2049,
+      "above_bound": 0.205,
       "se": 0.302,
-      "cpu_seconds": 0.002759
+      "cpu_seconds": 0.00271
      },
      {
       "epsilon": 6.81292e-05,
-      "above_bound": 0.2625,
+      "above_bound": 0.262,
       "se": 0.311,
-      "cpu_seconds": 0.002924
+      "cpu_seconds": 0.002825
      },
      {
       "epsilon": 4.64159e-05,
-      "above_bound": 0.4189,
+      "above_bound": 0.419,
       "se": 0.276,
-      "cpu_seconds": 0.003722
+      "cpu_seconds": 0.003702
      },
      {
       "epsilon": 3.16228e-05,
       "above_bound": 0.55,
       "se": 0.281,
-      "cpu_seconds": 0.007519
+      "cpu_seconds": 0.007103
      },
      {
       "epsilon": 2.15443e-05,
-      "above_bound": 0.7001,
+      "above_bound": 0.7,
       "se": 0.272,
-      "cpu_seconds": 0.007145
+      "cpu_seconds": 0.007878
      },
      {
       "epsilon": 1.4678e-05,
       "above_bound": 0.71,
       "se": 0.329,
-      "cpu_seconds": 0.008318
+      "cpu_seconds": 0.008244
      },
      {
       "epsilon": 1e-05,
-      "above_bound": 0.9952,
+      "above_bound": 0.995,
       "se": 0.312,
-      "cpu_seconds": 0.01721
+      "cpu_seconds": 0.01723
      },
      {
       "epsilon": 6.81292e-06,
       "above_bound": 0.763,
       "se": 0.21,
-      "cpu_seconds": 0.0197
+      "cpu_seconds": 0.01605
      },
      {
       "epsilon": 4.64159e-06,
-      "above_bound": 0.6512,
-      "se": 0.275,
-      "cpu_seconds": 0.0186
+      "above_bound": 0.601,
+      "se": 0.257,
+      "cpu_seconds": 0.0183
      },
      {
       "epsilon": 3.16228e-06,
-      "above_bound": 0.6908,
+      "above_bound": 0.691,
       "se": 0.248,
-      "cpu_seconds": 0.02454
+      "cpu_seconds": 0.02055
      },
      {
       "epsilon": 2.15443e-06,
-      "above_bound": 0.801,
-      "se": 0.294,
-      "cpu_seconds": 0.02737
+      "above_bound": 0.776,
+      "se": 0.287,
+      "cpu_seconds": 0.02779
      },
      {
       "epsilon": 1.4678e-06,
-      "above_bound": 0.3926,
+      "above_bound": 0.393,
       "se": 0.306,
-      "cpu_seconds": 0.04208
+      "cpu_seconds": 0.03658
      },
      {
       "epsilon": 1e-06,
-      "above_bound": 0.9115,
-      "se": 0.276,
-      "cpu_seconds": 0.04357
+      "above_bound": 0.837,
+      "se": 0.259,
+      "cpu_seconds": 0.0432
      },
      {
       "epsilon": 6.81292e-07,
-      "above_bound": 0.9141,
-      "se": 0.227,
-      "cpu_seconds": 0.04725
+      "above_bound": 0.814,
+      "se": 0.2,
+      "cpu_seconds": 0.05065
      },
      {
       "epsilon": 4.64159e-07,
-      "above_bound": 0.3092,
-      "se": 0.328,
-      "cpu_seconds": 0.08439
+      "above_bound": 0.209,
+      "se": 0.304,
+      "cpu_seconds": 0.08671
      },
      {
       "epsilon": 3.16228e-07,
-      "above_bound": -0.06745,
-      "se": 0.387,
-      "cpu_seconds": 0.05061
+      "above_bound": -0.217,
+      "se": 0.358,
+      "cpu_seconds": 0.05461
      },
      {
       "epsilon": 2.15443e-07,
-      "above_bound": 0.6024,
-      "se": 0.31,
-      "cpu_seconds": 0.08274
+      "above_bound": 0.527,
+      "se": 0.297,
+      "cpu_seconds": 0.08699
      },
      {
       "epsilon": 1.4678e-07,
-      "above_bound": 0.301,
-      "se": 0.296,
-      "cpu_seconds": 0.0637
+      "above_bound": 0.276,
+      "se": 0.292,
+      "cpu_seconds": 0.06208
      },
      {
       "epsilon": 1e-07,
-      "above_bound": 0.4038,
-      "se": 0.308,
-      "cpu_seconds": 0.06487
+      "above_bound": 0.229,
+      "se": 0.279,
+      "cpu_seconds": 0.07746
      },
      {
       "epsilon": 6.81292e-08,
-      "above_bound": 0.6908,
-      "se": 0.372,
-      "cpu_seconds": 0.2909
+      "above_bound": 0.491,
+      "se": 0.343,
+      "cpu_seconds": 0.18
      },
      {
       "epsilon": 4.64159e-08,
-      "above_bound": 0.543,
-      "se": 0.245,
-      "cpu_seconds": 0.3534
+      "above_bound": 0.468,
+      "se": 0.231,
+      "cpu_seconds": 0.2446
      },
      {
       "epsilon": 3.16228e-08,
-      "above_bound": 0.9253,
-      "se": 0.326,
-      "cpu_seconds": 0.3495
+      "above_bound": 0.575,
+      "se": 0.27,
+      "cpu_seconds": 0.2898
      },
      {
       "epsilon": 2.15443e-08,
-      "above_bound": 0.6544,
-      "se": 0.338,
-      "cpu_seconds": 0.4115
+      "above_bound": 0.379,
+      "se": 0.305,
+      "cpu_seconds": 0.3183
      },
      {
       "epsilon": 1.4678e-08,
-      "above_bound": 1.06,
-      "se": 0.379,
-      "cpu_seconds": 0.3893
+      "above_bound": 0.51,
+      "se": 0.326,
+      "cpu_seconds": 0.3735
      },
      {
       "epsilon": 1e-08,
-      "above_bound": 0.8971,
-      "se": 0.37,
-      "cpu_seconds": 0.5447
+      "above_bound": 0.472,
+      "se": 0.314,
+      "cpu_seconds": 0.4464
      }
     ],
     "quicksynth_fast": [
      {
       "epsilon": 0.001,
-      "above_bound": 0.6905,
+      "above_bound": 0.691,
       "se": 0.27,
-      "cpu_seconds": 0.001391
+      "cpu_seconds": 0.001369
      },
      {
       "epsilon": 0.000681292,
-      "above_bound": 0.7626,
+      "above_bound": 0.763,
       "se": 0.273,
-      "cpu_seconds": 0.001606
+      "cpu_seconds": 0.001471
      },
      {
       "epsilon": 0.000464159,
-      "above_bound": 0.5875,
+      "above_bound": 0.587,
       "se": 0.27,
-      "cpu_seconds": 0.001669
+      "cpu_seconds": 0.001638
      },
      {
       "epsilon": 0.000316228,
-      "above_bound": 0.5101,
+      "above_bound": 0.51,
       "se": 0.292,
-      "cpu_seconds": 0.001738
+      "cpu_seconds": 0.001902
      },
      {
       "epsilon": 0.000215443,
       "above_bound": 0.35,
       "se": 0.302,
-      "cpu_seconds": 0.001674
+      "cpu_seconds": 0.001598
      },
      {
       "epsilon": 0.00014678,
-      "above_bound": 0.2531,
+      "above_bound": 0.253,
       "se": 0.307,
-      "cpu_seconds": 0.001997
+      "cpu_seconds": 0.001639
      },
      {
       "epsilon": 0.0001,
-      "above_bound": 0.2049,
-      "se": 0.302,
-      "cpu_seconds": 0.002407
+      "above_bound": 0.23,
+      "se": 0.31,
+      "cpu_seconds": 0.002024
      },
      {
       "epsilon": 6.81292e-05,
-      "above_bound": 0.2625,
+      "above_bound": 0.262,
       "se": 0.311,
-      "cpu_seconds": 0.002243
+      "cpu_seconds": 0.002177
      },
      {
       "epsilon": 4.64159e-05,
-      "above_bound": 0.4189,
-      "se": 0.276,
-      "cpu_seconds": 0.00258
+      "above_bound": 0.444,
+      "se": 0.279,
+      "cpu_seconds": 0.002338
      },
      {
       "epsilon": 3.16228e-05,
-      "above_bound": 0.575,
-      "se": 0.289,
-      "cpu_seconds": 0.003672
+      "above_bound": 0.65,
+      "se": 0.302,
+      "cpu_seconds": 0.002357
      },
      {
       "epsilon": 2.15443e-05,
-      "above_bound": 0.7501,
-      "se": 0.285,
-      "cpu_seconds": 0.004204
+      "above_bound": 0.85,
+      "se": 0.305,
+      "cpu_seconds": 0.003013
      },
      {
       "epsilon": 1.4678e-05,
-      "above_bound": 0.76,
-      "se": 0.337,
-      "cpu_seconds": 0.004667
+      "above_bound": 0.91,
+      "se": 0.353,
+      "cpu_seconds": 0.003153
      },
      {
       "epsilon": 1e-05,
-      "above_bound": 1.045,
-      "se": 0.323,
-      "cpu_seconds": 0.007258
+      "above_bound": 1.445,
+      "se": 0.356,
+      "cpu_seconds": 0.003984
      },
      {
       "epsilon": 6.81292e-06,
       "above_bound": 0.788,
-      "se": 0.212,
-      "cpu_seconds": 0.009478
+      "se": 0.209,
+      "cpu_seconds": 0.01251
      },
      {
       "epsilon": 4.64159e-06,
-      "above_bound": 0.6512,
-      "se": 0.275,
-      "cpu_seconds": 0.01124
+      "above_bound": 0.801,
+      "se": 0.237,
+      "cpu_seconds": 0.01387
      },
      {
       "epsilon": 3.16228e-06,
-      "above_bound": 0.8908,
-      "se": 0.274,
-      "cpu_seconds": 0.01383
+      "above_bound": 0.766,
+      "se": 0.252,
+      "cpu_seconds": 0.01227
      },
      {
       "epsilon": 2.15443e-06,
-      "above_bound": 1.026,
-      "se": 0.317,
-      "cpu_seconds": 0.01924
+      "above_bound": 0.826,
+      "se": 0.293,
+      "cpu_seconds": 0.01657
      },
      {
       "epsilon": 1.4678e-06,
-      "above_bound": 0.4676,
-      "se": 0.307,
-      "cpu_seconds": 0.01225
+      "above_bound": 0.543,
+      "se": 0.303,
+      "cpu_seconds": 0.01222
      },
      {
       "epsilon": 1e-06,
-      "above_bound": 1.037,
-      "se": 0.28,
-      "cpu_seconds": 0.02126
+      "above_bound": 1.012,
+      "se": 0.25,
+      "cpu_seconds": 0.01728
      },
      {
       "epsilon": 6.81292e-07,
-      "above_bound": 1.239,
-      "se": 0.246,
-      "cpu_seconds": 0.02789
+      "above_bound": 1.014,
+      "se": 0.22,
+      "cpu_seconds": 0.01611
      },
      {
       "epsilon": 4.64159e-07,
-      "above_bound": 0.5342,
-      "se": 0.344,
-      "cpu_seconds": 0.02847
+      "above_bound": 0.309,
+      "se": 0.312,
+      "cpu_seconds": 0.02206
      },
      {
       "epsilon": 3.16228e-07,
-      "above_bound": 0.007551,
-      "se": 0.393,
-      "cpu_seconds": 0.02897
+      "above_bound": 0.033,
+      "se": 0.397,
+      "cpu_seconds": 0.01907
      },
      {
       "epsilon": 2.15443e-07,
-      "above_bound": 0.6774,
+      "above_bound": 0.677,
       "se": 0.306,
-      "cpu_seconds": 0.03873
+      "cpu_seconds": 0.02559
      },
      {
       "epsilon": 1.4678e-07,
-      "above_bound": 0.476,
-      "se": 0.314,
-      "cpu_seconds": 0.03036
+      "above_bound": 0.401,
+      "se": 0.301,
+      "cpu_seconds": 0.01879
      },
      {
       "epsilon": 1e-07,
-      "above_bound": 0.6288,
-      "se": 0.336,
-      "cpu_seconds": 0.03602
+      "above_bound": 0.679,
+      "se": 0.344,
+      "cpu_seconds": 0.02434
      },
      {
       "epsilon": 6.81292e-08,
-      "above_bound": 0.7408,
-      "se": 0.377,
-      "cpu_seconds": 0.1516
+      "above_bound": 0.691,
+      "se": 0.362,
+      "cpu_seconds": 0.0408
      },
      {
       "epsilon": 4.64159e-08,
-      "above_bound": 0.718,
-      "se": 0.245,
-      "cpu_seconds": 0.1913
+      "above_bound": 0.793,
+      "se": 0.242,
+      "cpu_seconds": 0.09272
      },
      {
       "epsilon": 3.16228e-08,
-      "above_bound": 0.9753,
-      "se": 0.325,
-      "cpu_seconds": 0.2603
+      "above_bound": 1.1,
+      "se": 0.336,
+      "cpu_seconds": 0.08649
      },
      {
       "epsilon": 2.15443e-08,
-      "above_bound": 0.7544,
-      "se": 0.363,
-      "cpu_seconds": 0.3283
+      "above_bound": 1.004,
+      "se": 0.357,
+      "cpu_seconds": 0.09941
      },
      {
       "epsilon": 1.4678e-08,
       "above_bound": 1.06,
-      "se": 0.379,
-      "cpu_seconds": 0.3466
+      "se": 0.358,
+      "cpu_seconds": 0.09463
      },
      {
       "epsilon": 1e-08,
-      "above_bound": 1.172,
-      "se": 0.403,
-      "cpu_seconds": 0.462
+      "above_bound": 1.247,
+      "se": 0.365,
+      "cpu_seconds": 0.06636
      }
     ]
    },
@@ -2050,377 +2050,377 @@
     "quicksynth": [
      {
       "epsilon": 0.001,
-      "above_bound": 0.4535,
+      "above_bound": 0.453,
       "se": 0.387,
-      "cpu_seconds": 0.0234
+      "cpu_seconds": 0.01925
      },
      {
       "epsilon": 0.000681292,
-      "above_bound": 0.7976,
+      "above_bound": 0.798,
       "se": 0.441,
-      "cpu_seconds": 0.02244
+      "cpu_seconds": 0.02196
      },
      {
       "epsilon": 0.000464159,
-      "above_bound": 0.7236,
+      "above_bound": 0.724,
       "se": 0.347,
-      "cpu_seconds": 0.02996
+      "cpu_seconds": 0.02095
      },
      {
       "epsilon": 0.000316228,
-      "above_bound": 0.3501,
+      "above_bound": 0.35,
       "se": 0.385,
-      "cpu_seconds": 0.03122
+      "cpu_seconds": 0.02818
      },
      {
       "epsilon": 0.000215443,
-      "above_bound": 0.5745,
+      "above_bound": 0.574,
       "se": 0.437,
-      "cpu_seconds": 0.04141
+      "cpu_seconds": 0.03008
      },
      {
       "epsilon": 0.00014678,
-      "above_bound": 0.1696,
+      "above_bound": 0.17,
       "se": 0.438,
-      "cpu_seconds": 0.03547
+      "cpu_seconds": 0.03319
      },
      {
       "epsilon": 0.0001,
-      "above_bound": 0.3718,
+      "above_bound": 0.372,
       "se": 0.439,
-      "cpu_seconds": 0.0256
+      "cpu_seconds": 0.0259
      },
      {
       "epsilon": 6.81292e-05,
-      "above_bound": 0.5279,
+      "above_bound": 0.528,
       "se": 0.507,
-      "cpu_seconds": 0.04112
+      "cpu_seconds": 0.03762
      },
      {
       "epsilon": 4.64159e-05,
       "above_bound": 1.134,
       "se": 0.406,
-      "cpu_seconds": 0.03456
+      "cpu_seconds": 0.03446
      },
      {
       "epsilon": 3.16228e-05,
-      "above_bound": 0.5877,
+      "above_bound": 0.588,
       "se": 0.427,
-      "cpu_seconds": 0.07292
+      "cpu_seconds": 0.06085
      },
      {
       "epsilon": 2.15443e-05,
-      "above_bound": 0.7365,
+      "above_bound": 0.737,
       "se": 0.45,
-      "cpu_seconds": 0.04233
+      "cpu_seconds": 0.04053
      },
      {
       "epsilon": 1.4678e-05,
       "above_bound": 1.622,
       "se": 0.486,
-      "cpu_seconds": 0.03049
+      "cpu_seconds": 0.03024
      },
      {
       "epsilon": 1e-05,
       "above_bound": 1.283,
       "se": 0.542,
-      "cpu_seconds": 0.05341
+      "cpu_seconds": 0.05336
      },
      {
       "epsilon": 6.81292e-06,
-      "above_bound": 1.019,
-      "se": 0.383,
-      "cpu_seconds": 0.08615
+      "above_bound": 0.869,
+      "se": 0.372,
+      "cpu_seconds": 0.179
      },
      {
       "epsilon": 4.64159e-06,
-      "above_bound": 1.252,
-      "se": 0.326,
-      "cpu_seconds": 0.09622
+      "above_bound": 1.152,
+      "se": 0.338,
+      "cpu_seconds": 0.277
      },
      {
       "epsilon": 3.16228e-06,
-      "above_bound": 1.529,
-      "se": 0.364,
-      "cpu_seconds": 0.1656
+      "above_bound": 1.379,
+      "se": 0.374,
+      "cpu_seconds": 0.2802
      },
      {
       "epsilon": 2.15443e-06,
-      "above_bound": 1.723,
-      "se": 0.306,
-      "cpu_seconds": 0.1533
+      "above_bound": 1.673,
+      "se": 0.303,
+      "cpu_seconds": 0.2196
      },
      {
       "epsilon": 1.4678e-06,
-      "above_bound": 1.114,
-      "se": 0.386,
-      "cpu_seconds": 0.1782
+      "above_bound": 1.039,
+      "se": 0.379,
+      "cpu_seconds": 0.2841
      },
      {
       "epsilon": 1e-06,
       "above_bound": 1.58,
       "se": 0.33,
-      "cpu_seconds": 0.1973
+      "cpu_seconds": 0.3373
      },
      {
       "epsilon": 6.81292e-07,
-      "above_bound": 1.666,
-      "se": 0.433,
-      "cpu_seconds": 0.3009
+      "above_bound": 1.566,
+      "se": 0.427,
+      "cpu_seconds": 0.7173
      },
      {
       "epsilon": 4.64159e-07,
-      "above_bound": 0.7727,
-      "se": 0.539,
-      "cpu_seconds": 0.4131
+      "above_bound": 0.698,
+      "se": 0.532,
+      "cpu_seconds": 0.5491
      },
      {
       "epsilon": 3.16228e-07,
       "above_bound": 1.075,
       "se": 0.613,
-      "cpu_seconds": 0.2084
+      "cpu_seconds": 0.2467
      },
      {
       "epsilon": 2.15443e-07,
-      "above_bound": 1.547,
-      "se": 0.55,
-      "cpu_seconds": 0.3811
+      "above_bound": 1.472,
+      "se": 0.554,
+      "cpu_seconds": 0.4917
      },
      {
       "epsilon": 1.4678e-07,
-      "above_bound": 1.841,
-      "se": 0.47,
-      "cpu_seconds": 0.3152
+      "above_bound": 1.816,
+      "se": 0.468,
+      "cpu_seconds": 0.3712
      },
      {
       "epsilon": 1e-07,
       "above_bound": 2.082,
       "se": 0.451,
-      "cpu_seconds": 0.2512
+      "cpu_seconds": 0.272
      },
      {
       "epsilon": 6.81292e-08,
-      "above_bound": 0.9284,
-      "se": 0.488,
-      "cpu_seconds": 0.7022
+      "above_bound": 0.803,
+      "se": 0.44,
+      "cpu_seconds": 0.8634
      },
      {
       "epsilon": 4.64159e-08,
-      "above_bound": 2.029,
-      "se": 0.414,
-      "cpu_seconds": 0.7049
+      "above_bound": 1.554,
+      "se": 0.357,
+      "cpu_seconds": 0.9669
      },
      {
       "epsilon": 3.16228e-08,
-      "above_bound": 2.43,
-      "se": 0.439,
-      "cpu_seconds": 0.6224
+      "above_bound": 1.58,
+      "se": 0.37,
+      "cpu_seconds": 1.063
      },
      {
       "epsilon": 2.15443e-08,
-      "above_bound": 2.279,
-      "se": 0.484,
-      "cpu_seconds": 0.6079
+      "above_bound": 1.279,
+      "se": 0.394,
+      "cpu_seconds": 1.073
      },
      {
       "epsilon": 1.4678e-08,
-      "above_bound": 2.323,
-      "se": 0.517,
-      "cpu_seconds": 0.5749
+      "above_bound": 1.073,
+      "se": 0.374,
+      "cpu_seconds": 0.9778
      },
      {
       "epsilon": 1e-08,
-      "above_bound": 3.902,
-      "se": 0.551,
-      "cpu_seconds": 0.6593
+      "above_bound": 1.827,
+      "se": 0.424,
+      "cpu_seconds": 1.286
      }
     ],
     "quicksynth_fast": [
      {
       "epsilon": 0.001,
-      "above_bound": 0.4785,
-      "se": 0.393,
-      "cpu_seconds": 0.004669
+      "above_bound": 0.578,
+      "se": 0.406,
+      "cpu_seconds": 0.002847
      },
      {
       "epsilon": 0.000681292,
-      "above_bound": 0.8226,
-      "se": 0.445,
-      "cpu_seconds": 0.004579
+      "above_bound": 0.948,
+      "se": 0.468,
+      "cpu_seconds": 0.002671
      },
      {
       "epsilon": 0.000464159,
-      "above_bound": 0.7986,
-      "se": 0.361,
-      "cpu_seconds": 0.006029
+      "above_bound": 0.999,
+      "se": 0.397,
+      "cpu_seconds": 0.002854
      },
      {
       "epsilon": 0.000316228,
-      "above_bound": 0.6251,
-      "se": 0.423,
-      "cpu_seconds": 0.005452
+      "above_bound": 0.85,
+      "se": 0.438,
+      "cpu_seconds": 0.003861
      },
      {
       "epsilon": 0.000215443,
-      "above_bound": 0.6745,
-      "se": 0.452,
-      "cpu_seconds": 0.005612
+      "above_bound": 0.924,
+      "se": 0.448,
+      "cpu_seconds": 0.004136
      },
      {
       "epsilon": 0.00014678,
-      "above_bound": 0.4696,
-      "se": 0.453,
-      "cpu_seconds": 0.005504
+      "above_bound": 0.545,
+      "se": 0.459,
+      "cpu_seconds": 0.003396
      },
      {
       "epsilon": 0.0001,
-      "above_bound": 0.3968,
-      "se": 0.441,
-      "cpu_seconds": 0.007055
+      "above_bound": 0.547,
+      "se": 0.471,
+      "cpu_seconds": 0.003402
      },
      {
       "epsilon": 6.81292e-05,
-      "above_bound": 0.6779,
-      "se": 0.524,
-      "cpu_seconds": 0.005609
+      "above_bound": 0.703,
+      "se": 0.527,
+      "cpu_seconds": 0.003012
      },
      {
       "epsilon": 4.64159e-05,
-      "above_bound": 1.534,
-      "se": 0.432,
-      "cpu_seconds": 0.008931
+      "above_bound": 1.784,
+      "se": 0.457,
+      "cpu_seconds": 0.004373
      },
      {
       "epsilon": 3.16228e-05,
-      "above_bound": 0.8127,
-      "se": 0.438,
-      "cpu_seconds": 0.009014
+      "above_bound": 1.563,
+      "se": 0.482,
+      "cpu_seconds": 0.004539
      },
      {
       "epsilon": 2.15443e-05,
-      "above_bound": 1.287,
-      "se": 0.461,
-      "cpu_seconds": 0.01177
+      "above_bound": 1.762,
+      "se": 0.534,
+      "cpu_seconds": 0.005331
      },
      {
       "epsilon": 1.4678e-05,
-      "above_bound": 1.847,
-      "se": 0.5,
-      "cpu_seconds": 0.01202
+      "above_bound": 2.397,
+      "se": 0.541,
+      "cpu_seconds": 0.006282
      },
      {
       "epsilon": 1e-05,
-      "above_bound": 1.683,
-      "se": 0.587,
-      "cpu_seconds": 0.01534
+      "above_bound": 2.108,
+      "se": 0.65,
+      "cpu_seconds": 0.008193
      },
      {
       "epsilon": 6.81292e-06,
-      "above_bound": 1.294,
-      "se": 0.4,
-      "cpu_seconds": 0.02209
+      "above_bound": 1.219,
+      "se": 0.396,
+      "cpu_seconds": 0.02088
      },
      {
       "epsilon": 4.64159e-06,
-      "above_bound": 1.677,
-      "se": 0.376,
-      "cpu_seconds": 0.0278
+      "above_bound": 2.227,
+      "se": 0.328,
+      "cpu_seconds": 0.02305
      },
      {
       "epsilon": 3.16228e-06,
-      "above_bound": 2.104,
-      "se": 0.397,
-      "cpu_seconds": 0.02783
+      "above_bound": 2.454,
+      "se": 0.41,
+      "cpu_seconds": 0.02383
      },
      {
       "epsilon": 2.15443e-06,
-      "above_bound": 2.348,
-      "se": 0.348,
-      "cpu_seconds": 0.03023
+      "above_bound": 2.548,
+      "se": 0.342,
+      "cpu_seconds": 0.02624
      },
      {
       "epsilon": 1.4678e-06,
-      "above_bound": 1.539,
-      "se": 0.44,
-      "cpu_seconds": 0.02527
+      "above_bound": 1.914,
+      "se": 0.449,
+      "cpu_seconds": 0.02484
      },
      {
       "epsilon": 1e-06,
-      "above_bound": 2.155,
-      "se": 0.352,
-      "cpu_seconds": 0.0361
+      "above_bound": 2.205,
+      "se": 0.345,
+      "cpu_seconds": 0.03204
      },
      {
       "epsilon": 6.81292e-07,
-      "above_bound": 2.216,
-      "se": 0.474,
-      "cpu_seconds": 0.05215
+      "above_bound": 2.191,
+      "se": 0.484,
+      "cpu_seconds": 0.05395
      },
      {
       "epsilon": 4.64159e-07,
-      "above_bound": 1.848,
-      "se": 0.622,
-      "cpu_seconds": 0.0632
+      "above_bound": 1.973,
+      "se": 0.603,
+      "cpu_seconds": 0.05855
      },
      {
       "epsilon": 3.16228e-07,
-      "above_bound": 2.075,
+      "above_bound": 1.925,
       "se": 0.661,
-      "cpu_seconds": 0.04436
+      "cpu_seconds": 0.04957
      },
      {
       "epsilon": 2.15443e-07,
-      "above_bound": 2.597,
-      "se": 0.651,
-      "cpu_seconds": 0.06642
+      "above_bound": 2.797,
+      "se": 0.644,
+      "cpu_seconds": 0.06703
      },
      {
       "epsilon": 1.4678e-07,
-      "above_bound": 3.016,
-      "se": 0.535,
-      "cpu_seconds": 0.06037
+      "above_bound": 3.391,
+      "se": 0.557,
+      "cpu_seconds": 0.04646
      },
      {
       "epsilon": 1e-07,
-      "above_bound": 2.832,
-      "se": 0.516,
-      "cpu_seconds": 0.07159
+      "above_bound": 3.157,
+      "se": 0.524,
+      "cpu_seconds": 0.04739
      },
      {
       "epsilon": 6.81292e-08,
-      "above_bound": 1.803,
-      "se": 0.584,
-      "cpu_seconds": 0.2816
+      "above_bound": 1.653,
+      "se": 0.516,
+      "cpu_seconds": 0.1083
      },
      {
       "epsilon": 4.64159e-08,
-      "above_bound": 3.204,
-      "se": 0.49,
-      "cpu_seconds": 0.3482
+      "above_bound": 2.954,
+      "se": 0.423,
+      "cpu_seconds": 0.1811
      },
      {
       "epsilon": 3.16228e-08,
-      "above_bound": 3.555,
-      "se": 0.501,
-      "cpu_seconds": 0.3256
+      "above_bound": 3.605,
+      "se": 0.462,
+      "cpu_seconds": 0.1029
      },
      {
       "epsilon": 2.15443e-08,
-      "above_bound": 4.079,
-      "se": 0.645,
-      "cpu_seconds": 0.3679
+      "above_bound": 3.454,
+      "se": 0.524,
+      "cpu_seconds": 0.1262
      },
      {
       "epsilon": 1.4678e-08,
-      "above_bound": 4.298,
-      "se": 0.728,
-      "cpu_seconds": 0.3989
+      "above_bound": 3.798,
+      "se": 0.485,
+      "cpu_seconds": 0.1281
      },
      {
       "epsilon": 1e-08,
-      "above_bound": 5.877,
-      "se": 0.719,
-      "cpu_seconds": 0.5218
+      "above_bound": 4.927,
+      "se": 0.574,
+      "cpu_seconds": 0.1091
      }
     ]
    },
@@ -2761,377 +2761,377 @@
     "quicksynth": [
      {
       "epsilon": 0.001,
-      "above_bound": 0.3613,
+      "above_bound": 0.361,
       "se": 0.226,
-      "cpu_seconds": 0.05055
+      "cpu_seconds": 0.04408
      },
      {
       "epsilon": 0.000681292,
-      "above_bound": 0.7201,
+      "above_bound": 0.72,
       "se": 0.249,
-      "cpu_seconds": 0.03205
+      "cpu_seconds": 0.03173
      },
      {
       "epsilon": 0.000464159,
-      "above_bound": 0.5479,
+      "above_bound": 0.548,
       "se": 0.196,
-      "cpu_seconds": 0.05613
+      "cpu_seconds": 0.04865
      },
      {
       "epsilon": 0.000316228,
-      "above_bound": 0.2264,
+      "above_bound": 0.226,
       "se": 0.226,
-      "cpu_seconds": 0.04503
+      "cpu_seconds": 0.04254
      },
      {
       "epsilon": 0.000215443,
-      "above_bound": 0.399,
-      "se": 0.248,
-      "cpu_seconds": 0.07392
+      "above_bound": 0.449,
+      "se": 0.251,
+      "cpu_seconds": 0.06034
      },
      {
       "epsilon": 0.00014678,
-      "above_bound": 0.2081,
+      "above_bound": 0.208,
       "se": 0.232,
-      "cpu_seconds": 0.04802
+      "cpu_seconds": 0.04716
      },
      {
       "epsilon": 0.0001,
-      "above_bound": 0.6135,
+      "above_bound": 0.613,
       "se": 0.243,
-      "cpu_seconds": 0.0359
+      "cpu_seconds": 0.0351
      },
      {
       "epsilon": 6.81292e-05,
-      "above_bound": 0.6487,
+      "above_bound": 0.649,
       "se": 0.29,
-      "cpu_seconds": 0.05845
+      "cpu_seconds": 0.05844
      },
      {
       "epsilon": 4.64159e-05,
-      "above_bound": 0.9609,
+      "above_bound": 0.961,
       "se": 0.241,
-      "cpu_seconds": 0.05037
+      "cpu_seconds": 0.04576
      },
      {
       "epsilon": 3.16228e-05,
-      "above_bound": 0.5409,
+      "above_bound": 0.541,
       "se": 0.247,
-      "cpu_seconds": 0.08004
+      "cpu_seconds": 0.07952
      },
      {
       "epsilon": 2.15443e-05,
-      "above_bound": 0.8059,
+      "above_bound": 0.806,
       "se": 0.296,
-      "cpu_seconds": 0.05999
+      "cpu_seconds": 0.05644
      },
      {
       "epsilon": 1.4678e-05,
       "above_bound": 1.506,
       "se": 0.299,
-      "cpu_seconds": 0.04343
+      "cpu_seconds": 0.04149
      },
      {
       "epsilon": 1e-05,
       "above_bound": 1.126,
       "se": 0.317,
-      "cpu_seconds": 0.07502
+      "cpu_seconds": 0.07207
      },
      {
       "epsilon": 6.81292e-06,
-      "above_bound": 0.797,
-      "se": 0.242,
-      "cpu_seconds": 0.2857
+      "above_bound": 0.747,
+      "se": 0.235,
+      "cpu_seconds": 0.2832
      },
      {
       "epsilon": 4.64159e-06,
-      "above_bound": 1.109,
-      "se": 0.211,
-      "cpu_seconds": 0.3529
+      "above_bound": 0.934,
+      "se": 0.225,
+      "cpu_seconds": 0.2944
      },
      {
       "epsilon": 3.16228e-06,
-      "above_bound": 1.38,
-      "se": 0.233,
-      "cpu_seconds": 0.4157
+      "above_bound": 1.33,
+      "se": 0.239,
+      "cpu_seconds": 0.3398
      },
      {
       "epsilon": 2.15443e-06,
-      "above_bound": 1.525,
-      "se": 0.188,
-      "cpu_seconds": 0.548
+      "above_bound": 1.425,
+      "se": 0.187,
+      "cpu_seconds": 0.3708
      },
      {
       "epsilon": 1.4678e-06,
       "above_bound": 1.155,
       "se": 0.225,
-      "cpu_seconds": 0.4117
+      "cpu_seconds": 0.3366
      },
      {
       "epsilon": 1e-06,
-      "above_bound": 1.184,
-      "se": 0.196,
-      "cpu_seconds": 0.824
+      "above_bound": 1.309,
+      "se": 0.187,
+      "cpu_seconds": 0.4686
      },
      {
       "epsilon": 6.81292e-07,
       "above_bound": 1.303,
       "se": 0.243,
-      "cpu_seconds": 0.7194
+      "cpu_seconds": 0.4128
      },
      {
       "epsilon": 4.64159e-07,
       "above_bound": 1.204,
       "se": 0.332,
-      "cpu_seconds": 0.7137
+      "cpu_seconds": 0.441
      },
      {
       "epsilon": 3.16228e-07,
       "above_bound": 1.171,
-      "se": 0.347,
-      "cpu_seconds": 0.7232
+      "se": 0.34,
+      "cpu_seconds": 0.4736
      },
      {
       "epsilon": 2.15443e-07,
-      "above_bound": 1.811,
-      "se": 0.359,
-      "cpu_seconds": 0.6195
+      "above_bound": 1.861,
+      "se": 0.361,
+      "cpu_seconds": 0.4165
      },
      {
       "epsilon": 1.4678e-07,
-      "above_bound": 1.848,
-      "se": 0.282,
-      "cpu_seconds": 0.9371
+      "above_bound": 1.723,
+      "se": 0.286,
+      "cpu_seconds": 0.6124
      },
      {
       "epsilon": 1e-07,
-      "above_bound": 1.873,
-      "se": 0.239,
-      "cpu_seconds": 0.6814
+      "above_bound": 1.923,
+      "se": 0.23,
+      "cpu_seconds": 0.469
      },
      {
       "epsilon": 6.81292e-08,
-      "above_bound": 1.055,
-      "se": 0.279,
-      "cpu_seconds": 0.9504
+      "above_bound": 1.03,
+      "se": 0.245,
+      "cpu_seconds": 0.9223
      },
      {
       "epsilon": 4.64159e-08,
-      "above_bound": 2.069,
-      "se": 0.262,
-      "cpu_seconds": 0.8037
+      "above_bound": 1.619,
+      "se": 0.222,
+      "cpu_seconds": 1.017
      },
      {
       "epsilon": 3.16228e-08,
-      "above_bound": 2.544,
-      "se": 0.281,
-      "cpu_seconds": 0.7173
+      "above_bound": 1.544,
+      "se": 0.234,
+      "cpu_seconds": 1.212
      },
      {
       "epsilon": 2.15443e-08,
-      "above_bound": 2.438,
-      "se": 0.314,
-      "cpu_seconds": 0.6792
+      "above_bound": 1.388,
+      "se": 0.27,
+      "cpu_seconds": 1.094
      },
      {
       "epsilon": 1.4678e-08,
-      "above_bound": 2.795,
-      "se": 0.354,
-      "cpu_seconds": 0.59
+      "above_bound": 1.145,
+      "se": 0.247,
+      "cpu_seconds": 0.8361
      },
      {
       "epsilon": 1e-08,
-      "above_bound": 3.782,
-      "se": 0.387,
-      "cpu_seconds": 0.6641
+      "above_bound": 1.732,
+      "se": 0.281,
+      "cpu_seconds": 1.337
      }
     ],
     "quicksynth_fast": [
      {
       "epsilon": 0.001,
-      "above_bound": 0.4113,
-      "se": 0.239,
-      "cpu_seconds": 0.005676
+      "above_bound": 0.511,
+      "se": 0.248,
+      "cpu_seconds": 0.002764
      },
      {
       "epsilon": 0.000681292,
-      "above_bound": 0.7701,
-      "se": 0.256,
-      "cpu_seconds": 0.004785
+      "above_bound": 0.82,
+      "se": 0.263,
+      "cpu_seconds": 0.003391
      },
      {
       "epsilon": 0.000464159,
-      "above_bound": 0.7729,
-      "se": 0.211,
-      "cpu_seconds": 0.007231
+      "above_bound": 0.948,
+      "se": 0.232,
+      "cpu_seconds": 0.003481
      },
      {
       "epsilon": 0.000316228,
-      "above_bound": 0.4514,
-      "se": 0.244,
-      "cpu_seconds": 0.005975
+      "above_bound": 0.801,
+      "se": 0.278,
+      "cpu_seconds": 0.003014
      },
      {
       "epsilon": 0.000215443,
-      "above_bound": 0.549,
-      "se": 0.257,
-      "cpu_seconds": 0.007324
+      "above_bound": 0.724,
+      "se": 0.273,
+      "cpu_seconds": 0.003682
      },
      {
       "epsilon": 0.00014678,
-      "above_bound": 0.4581,
-      "se": 0.261,
-      "cpu_seconds": 0.005778
+      "above_bound": 0.633,
+      "se": 0.259,
+      "cpu_seconds": 0.003236
      },
      {
       "epsilon": 0.0001,
-      "above_bound": 0.6635,
-      "se": 0.251,
-      "cpu_seconds": 0.007436
+      "above_bound": 0.788,
+      "se": 0.277,
+      "cpu_seconds": 0.00363
      },
      {
       "epsilon": 6.81292e-05,
-      "above_bound": 0.9237,
-      "se": 0.322,
-      "cpu_seconds": 0.006224
+      "above_bound": 0.949,
+      "se": 0.326,
+      "cpu_seconds": 0.00333
      },
      {
       "epsilon": 4.64159e-05,
-      "above_bound": 1.386,
-      "se": 0.259,
-      "cpu_seconds": 0.008003
+      "above_bound": 1.661,
+      "se": 0.277,
+      "cpu_seconds": 0.00443
      },
      {
       "epsilon": 3.16228e-05,
-      "above_bound": 0.8909,
-      "se": 0.27,
-      "cpu_seconds": 0.008029
+      "above_bound": 1.441,
+      "se": 0.293,
+      "cpu_seconds": 0.004556
      },
      {
       "epsilon": 2.15443e-05,
-      "above_bound": 1.356,
-      "se": 0.299,
-      "cpu_seconds": 0.01629
+      "above_bound": 1.731,
+      "se": 0.347,
+      "cpu_seconds": 0.006419
      },
      {
       "epsilon": 1.4678e-05,
-      "above_bound": 1.731,
-      "se": 0.324,
-      "cpu_seconds": 0.0112
+      "above_bound": 2.306,
+      "se": 0.354,
+      "cpu_seconds": 0.006289
      },
      {
       "epsilon": 1e-05,
-      "above_bound": 1.626,
-      "se": 0.366,
-      "cpu_seconds": 0.01994
+      "above_bound": 2.401,
+      "se": 0.452,
+      "cpu_seconds": 0.008501
      },
      {
       "epsilon": 6.81292e-06,
-      "above_bound": 1.447,
-      "se": 0.255,
-      "cpu_seconds": 0.05426
+      "above_bound": 1.247,
+      "se": 0.256,
+      "cpu_seconds": 0.02952
      },
      {
       "epsilon": 4.64159e-06,
-      "above_bound": 1.684,
-      "se": 0.26,
-      "cpu_seconds": 0.08074
+      "above_bound": 1.759,
+      "se": 0.202,
+      "cpu_seconds": 0.03599
      },
      {
       "epsilon": 3.16228e-06,
-      "above_bound": 2.18,
-      "se": 0.256,
-      "cpu_seconds": 0.09338
+      "above_bound": 2.28,
+      "se": 0.245,
+      "cpu_seconds": 0.04521
      },
      {
       "epsilon": 2.15443e-06,
-      "above_bound": 2.125,
-      "se": 0.202,
-      "cpu_seconds": 0.1057
+      "above_bound": 2.075,
+      "se": 0.214,
+      "cpu_seconds": 0.04189
      },
      {
       "epsilon": 1.4678e-06,
-      "above_bound": 1.655,
-      "se": 0.27,
-      "cpu_seconds": 0.1091
+      "above_bound": 1.705,
+      "se": 0.261,
+      "cpu_seconds": 0.03904
      },
      {
       "epsilon": 1e-06,
-      "above_bound": 1.934,
-      "se": 0.254,
-      "cpu_seconds": 0.1061
+      "above_bound": 1.884,
+      "se": 0.221,
+      "cpu_seconds": 0.03857
      },
      {
       "epsilon": 6.81292e-07,
-      "above_bound": 1.978,
-      "se": 0.309,
-      "cpu_seconds": 0.1522
+      "above_bound": 1.828,
+      "se": 0.314,
+      "cpu_seconds": 0.07119
      },
      {
       "epsilon": 4.64159e-07,
-      "above_bound": 1.579,
-      "se": 0.382,
-      "cpu_seconds": 0.1429
+      "above_bound": 1.829,
+      "se": 0.364,
+      "cpu_seconds": 0.07228
      },
      {
       "epsilon": 3.16228e-07,
-      "above_bound": 2.021,
-      "se": 0.413,
-      "cpu_seconds": 0.1289
+      "above_bound": 2.096,
+      "se": 0.39,
+      "cpu_seconds": 0.05379
      },
      {
       "epsilon": 2.15443e-07,
-      "above_bound": 2.636,
-      "se": 0.4,
-      "cpu_seconds": 0.1649
+      "above_bound": 2.961,
+      "se": 0.411,
+      "cpu_seconds": 0.06145
      },
      {
       "epsilon": 1.4678e-07,
-      "above_bound": 2.573,
-      "se": 0.332,
-      "cpu_seconds": 0.149
+      "above_bound": 3.448,
+      "se": 0.308,
+      "cpu_seconds": 0.05501
      },
      {
       "epsilon": 1e-07,
-      "above_bound": 3.223,
-      "se": 0.314,
-      "cpu_seconds": 0.1472
+      "above_bound": 2.923,
+      "se": 0.296,
+      "cpu_seconds": 0.06172
      },
      {
       "epsilon": 6.81292e-08,
-      "above_bound": 2.03,
-      "se": 0.348,
-      "cpu_seconds": 0.3127
+      "above_bound": 2.155,
+      "se": 0.332,
+      "cpu_seconds": 0.1098
      },
      {
       "epsilon": 4.64159e-08,
       "above_bound": 3.369,
-      "se": 0.329,
-      "cpu_seconds": 0.3756
+      "se": 0.292,
+      "cpu_seconds": 0.1367
      },
      {
       "epsilon": 3.16228e-08,
-      "above_bound": 3.619,
-      "se": 0.326,
-      "cpu_seconds": 0.3467
+      "above_bound": 3.894,
+      "se": 0.33,
+      "cpu_seconds": 0.1068
      },
      {
       "epsilon": 2.15443e-08,
-      "above_bound": 4.138,
-      "se": 0.434,
-      "cpu_seconds": 0.3617
+      "above_bound": 3.538,
+      "se": 0.365,
+      "cpu_seconds": 0.1185
      },
      {
       "epsilon": 1.4678e-08,
-      "above_bound": 4.47,
-      "se": 0.508,
-      "cpu_seconds": 0.404
+      "above_bound": 4.395,
+      "se": 0.345,
+      "cpu_seconds": 0.1207
      },
      {
       "epsilon": 1e-08,
-      "above_bound": 5.457,
-      "se": 0.488,
-      "cpu_seconds": 0.5257
+      "above_bound": 5.182,
+      "se": 0.375,
+      "cpu_seconds": 0.09949
      }
     ]
    },
