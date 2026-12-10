@@ -81,8 +81,8 @@ CensusGain::CensusGain(const GateSet& gateset, const Price& price, double epsilo
     for (const auto& prefix : split->prefixes) {
         const PrefixForm& form = prefix.form;
         const auto weight = [&](int type) { return syllable_exponent(sqrt_t, type); };
-        const int shift =
-            form.n_t * weight(0) + form.n_q * weight(1) - (form.bare_first ? weight(*form.bare_first) : 0);
+        const int shift = form.n_t * weight(0) + form.n_q * weight(1) -
+                          (form.bare_first ? weight(*form.bare_first) : 0);
         const std::array<bool, 2> first{!form.extended[0], !form.extended[1]};
         const auto key = std::make_tuple(form.cost, shift, first[0], first[1]);
         const int shape = shapes.emplace(key, static_cast<int>(shapes.size())).first->second;

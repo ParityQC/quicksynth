@@ -287,8 +287,9 @@ std::optional<PrefixCandidate> LevelSearchRun::most_valuable_prefix_walk(size_t 
         const std::optional<double> bound =
             split_scale_bound(s.gateset, s.price, level_at(y, s.levels).K);
         if (bound && *bound >= static_cast<double>(best)) break;
-        const double seconds = GateSet::kDeterminantClasses *
-                               (walk_seconds(walk_est) + prefix_progress.setup_seconds(at->remainder.sub));
+        const double seconds =
+            GateSet::kDeterminantClasses *
+            (walk_seconds(walk_est) + prefix_progress.setup_seconds(at->remainder.sub));
         const PrefixWalk walk{p, prefix_progress.level, y};
         const double value = gain_->split(cov, {walk}, best) - rates_.split * seconds;
         if (value > (pick ? pick->value : 0.0)) pick = PrefixCandidate{walk, seconds, value};

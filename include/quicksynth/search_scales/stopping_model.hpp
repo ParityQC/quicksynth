@@ -65,7 +65,7 @@ class StoppingModel {
     // the start scale s. After that, group g is just scale s + g.
     int groups() const { return groups_; }
     int64_t cost_cap() const { return cost_cap_; }  // costs >= this mean "none"
-    // mu(epsilon) for the Haar measure of the epsilon-ball (epsilon surface portion of the 
+    // mu(epsilon) for the Haar measure of the epsilon-ball (epsilon surface portion of the
     // 3-sphere).
     double mu() const { return mu_; }
 

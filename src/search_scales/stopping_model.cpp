@@ -72,7 +72,7 @@ StoppingModel::StoppingModel(const GateSet& gateset, const Price& price, double 
     cost_cap_ = census.cost_cap();
     mu_ = ball_measure(epsilon);
     const size_t costs = static_cast<size_t>(cost_cap_) + 1;
-    // compute the estimated number of points at a given scale using the census 
+    // compute the estimated number of points at a given scale using the census
     mean_hits_below_.assign(static_cast<size_t>(groups_), std::vector<double>(costs + 1, 0.0));
     for (int g = 0; g < groups_; ++g) {
         std::vector<double>& mean_hits = mean_hits_below_[static_cast<size_t>(g)];
@@ -85,15 +85,15 @@ StoppingModel::StoppingModel(const GateSet& gateset, const Price& price, double 
             mean_hits[c + 1] = mean_hits[c] + n * mu_;
         }
     }
-    // compute the probability to find a point cheaper than b: 
+    // compute the probability to find a point cheaper than b:
     // P(m \leq b) = 1 - exp(-mean_hits_below[g][b]) where , is the cost cost of the cheapest point
     //  in group g
     expected_saving_.assign(mean_hits_below_.size(), std::vector<double>(costs + 1, 0.0));
     for (size_t g = 0; g < mean_hits_below_.size(); ++g)
         for (size_t b = 0; b < costs; ++b)
             expected_saving_[g][b + 1] =
-            // note: -expm1(-x) = -(e^-x -1) = 1-e^-x
-            expected_saving_[g][b] - std::expm1(-mean_hits_below_[g][b + 1]);
+                // note: -expm1(-x) = -(e^-x -1) = 1-e^-x
+                expected_saving_[g][b] - std::expm1(-mean_hits_below_[g][b + 1]);
 }
 
 int64_t StoppingModel::clamp(int64_t best) const {
