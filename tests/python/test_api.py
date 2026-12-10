@@ -161,8 +161,8 @@ def test_the_policy_is_read_from_the_core() -> None:
         3.0,
     )
     assert P.fine_rate == 0.3
-    fine_fast = [P.fine_fast_rate(e) for e in (1e-7, 9e-8, 4e-8, 3.9e-8)]
-    assert fine_fast == [35.0, 15.0, 15.0, 35.0]
+    fine_fast = [P.fine_fast_rate(e) for e in (1e-5, 9.9e-6, 1e-7, 9e-8, 4e-8, 3.9e-8)]
+    assert fine_fast == [24.0, 35.0, 35.0, 15.0, 15.0, 35.0]
     assert (P.prefix_radius, P.prefix_count) == (6, 600)
     assert (P.rotation_solvable, P.rotation_solvable_fast) == (256, 40)
     assert (P.scan_throughput("sqrt_t"), P.scan_throughput("clifford_t")) == (

@@ -214,7 +214,7 @@ core's.
 | `prefix_scale_for`, `split_budget_for` | 2, 3e7; below 1e-7: 3 (Clifford+T 4, 6 below 1e-8), 3e8 | stage 1's prefix scale and split budget | `policy.cpp` |
 | `kDeeperLastBudget` | 1.5e10 | last split budget, Clifford+T below 1e-8 | `policy.hpp` |
 | `kDefaultRate`, `kFastRate` | 0.3, 3 per second | the rate rule, default and `fast` | `policy.hpp` |
-| `kFineDefaultRate`, `fine_fast_rate` | 0.3; 35 per second, 15 from 4e-8 up to 1e-7 | the level search's rate, default and `fast` | `policy.hpp` |
+| `kFineDefaultRate`, `fine_fast_rate` | 0.3; 35 per second, 24 from 1e-5 up, 15 from 4e-8 up to 1e-7 | the level search's rate, default and `fast` | `policy.hpp` |
 | `kExtraScales` | 2 | the fixed rule's scales past the first answer | `policy.hpp` |
 | `kPointBudget` | 3e6 | points per scan walk | `search_scales/search.hpp` |
 | `kSplitPointBudget` | 3e7 | the split's budget for ε >= 1e-7 | `search_scales/search.hpp` |

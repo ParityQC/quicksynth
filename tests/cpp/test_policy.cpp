@@ -120,6 +120,13 @@ TEST_CASE("fast runs LevelSearch at its own rate in every stage") {
     };
     CHECK(kFineFastRate == 35.0);
     CHECK(kFineFastDipRate == 15.0);
+    CHECK(kFineFastScanOnlyRate == 24.0);
+    // kFineFastScanOnlyRate where the split does not walk past the first answer
+    CHECK(kFineFastScanOnlyFrom == kSplitBelow);
+    CHECK(fine_fast_rate(1e-3) == kFineFastScanOnlyRate);
+    CHECK(fine_fast_rate(1e-5) == kFineFastScanOnlyRate);
+    CHECK(fine_fast_rate(9.9e-6) == kFineFastRate);
+    CHECK(first(GateSet::sqrt_t(), std::nullopt, 1e-5).level_search_rate == kFineFastScanOnlyRate);
     // kFineFastDipRate from 4e-8 up to 1e-7, at the requested epsilon: 1e-7 - margin is
     // in the dip
     CHECK(fine_fast_rate(1e-7) == kFineFastRate);
