@@ -10,7 +10,7 @@
 // Conversions shared by the quicksynth._core binders to the python API.
 #pragma once
 
-#include "quicksynth/search_scales/stopping_rule.hpp"
+#include "quicksynth/policy.hpp"
 #include "quicksynth/data_structures/bloch.hpp"
 #include "quicksynth/data_structures/cyclotomic_matrix.hpp"
 #include "quicksynth/data_structures/gate_set.hpp"

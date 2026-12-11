@@ -160,7 +160,7 @@ template <size_t N>
 std::set<Ring<N>> walk_entries(Enumerator& enumerator, const Unitary& V, int K, int j, int sub) {
     const int step = 8 / static_cast<int>(N);
     std::set<Ring<N>> out;
-    for (const Enumerator::Hit& h : enumerator.enumerate(V, K, j, sub).hits) {
+    for (const Enumerator::Hit& h : enumerator.enumerate(V, {K, sub}, j).hits) {
         Z16 u = h.element.matrix[0][0];
         const Z16 sqrt2{0, 0, 1, 0, 0, 0, -1, 0};
         for (int k = h.element.denominator_exponent; k < K; ++k) u = zeta_mul(u, sqrt2);

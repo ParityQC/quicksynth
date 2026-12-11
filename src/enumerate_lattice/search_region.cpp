@@ -319,7 +319,7 @@ int SearchRegion::first_level(int L) const {
     int l = 0;
     for (;; ++l) {
         const LatticeLevel at = level_at(l, L);
-        if (estimate_points(at.K, at.sub) >= first_scale_points(gateset_)) return l;
+        if (estimate_points(at) >= first_scale_points(gateset_)) return l;
     }
 }
 

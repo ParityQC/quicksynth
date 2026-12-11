@@ -11,10 +11,13 @@
 
 #include "oracles.hpp"
 
+#include "quicksynth/search_scales/fixed_rule.hpp"
+
 #include <doctest/doctest.h>
 
 #include <map>
 #include <mutex>
+#include <utility>
 
 namespace quicksynth::test {
 
@@ -58,6 +61,32 @@ Cost run_cost(const json& run, const CyclotomicMatrix& e) {
 std::optional<int64_t> best_cost(const std::optional<Enumerator::Hit>& best) {
     if (!best) return std::nullopt;
     return best->cost.value;
+}
+
+StageSettings stage_of(const GateSet& gateset, const Price& price) {
+    StageSettings stage;
+    stage.gateset = gateset;
+    stage.price = price;
+    return stage;
+}
+
+Scanned scan_stage(const StageSettings& stage, double epsilon, const Unitary& V,
+                   ScanProgress progress) {
+    Search search(stage_search(stage, epsilon, nullptr), V, std::move(progress));
+    scan(search);
+    SearchResult result = search.result();
+    return {search.scan(), std::move(result.log)};
+}
+
+SearchResult run_stage(const StageSettings& stage, double epsilon, const Unitary& V,
+                       const std::shared_ptr<const CostBall>& ball) {
+    return run_search(stage_search(stage, epsilon, ball.get()), V);
+}
+
+SearchResult split_alone(const SearchSettings& settings, const Unitary& V) {
+    Search search(settings, V);
+    split_fixed(search);
+    return search.result();
 }
 
 void check_same_circuit(const json& run, const json& want,

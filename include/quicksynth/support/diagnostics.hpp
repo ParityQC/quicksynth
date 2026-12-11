@@ -41,8 +41,8 @@ struct SearchLog {
     double seconds = 0.0;
     double estimated = 0.0;  // estimated points: est(K), or walks x est(K - k)
     int64_t points = 0;      // leaves walked
-    // best cost after this step; includes the scan's answer except in
-    // PrefixSplit::run
+    // best cost after this step; in a stage's search the cheaper of the scan's and the
+    // split's answers
     std::optional<int64_t> best_cost;
     std::optional<RotationWalk> rotation;  // the z-rotation path's walks only
 };

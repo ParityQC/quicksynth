@@ -47,8 +47,8 @@ synthesise(U, eps)                                       synthesise.cpp
  |    winner -> C1 + WORD + C2, accept,                  exact_synthesis/descent.cpp
  |              else fall through to the stages
  '- for each stage, until one answers                    policy.cpp
-     scan_then_split                                     search_scales/scan_then_split.cpp
-      |- SCAN over the denominator scales K              search_scales/scan.cpp
+     the stage's search                                  policy.cpp, search_scales/search.cpp
+      |- SCAN over the denominator scales K              search_scales/search.cpp
       |    for each K and each determinant class:
       |      ENUMERATOR(K, class)                        enumerate_lattice/enumerator.cpp
       |        SEARCH REGION: the scale-K points         enumerate_lattice/search_region.cpp
@@ -59,10 +59,11 @@ synthesise(U, eps)                                       synthesise.cpp
       |                                                  data_structures/bloch.cpp,
       |                                                  exact_synthesis/descent.cpp
       |                                                  (cost only)
-      |    STOPPING RULE: walk the next scale or stop    search_scales/stopping_rule.cpp
+      |    STOPPING RULE: walk the next scale or stop    search_scales/fixed_rule.cpp,
+      |                                                  search_scales/model_rule.cpp
       |    SCALE BOUND: no deeper scale can be cheaper   search_scales/scale_bound.cpp
       |                 -> stop; the answer is certified
-      |- SPLIT, unless the scan certified                search_scales/split.cpp
+      |- SPLIT, unless the scan certified                search_scales/search.cpp
       |    prefixes P of scale k, cheapest first         data_structures/prefix_sets.cpp
       |    x remainders R: ENUMERATOR(K - k) around P^-1 V
       |- (finer levels on Clifford+sqrt(T): SCAN and      search_scales/level_search.cpp
@@ -86,9 +87,9 @@ synthesise, on Clifford+sqrt(T): the Clifford+T          synthesise.cpp
   remainders reuse its cached set-up.
 - The scan starts at the first scale that can hold an element within ε and
   walks on while the [stopping rule](#stopping-rule) allows. No element of scale
-  K or deeper costs less than t (2K - 3) on Clifford+T, or min(t/2, q/3) (4K - 7)
-  on Clifford+√T (`scale_bound.hpp`). Once that bound reaches the best cost, the
-  scan stops, and its answer is optimal.
+  K or deeper costs less than t (2K - 3) on Clifford+T, or on Clifford+√T the
+  least t n_T + q n_Q with 2 n_T + 3 n_Q >= 4K - 7 (`scale_bound.hpp`). Once that
+  bound reaches the best cost, the scan stops, and its answer is optimal.
 - The split factors an element of scale K as P R, with P of scale k, R of scale
   K - k and d(R, P^-1 V) = d(U, V). For the cheapest prefixes P it runs the
   enumerator at scale K - k around P^-1 V. It is a heuristic, since an element
@@ -131,7 +132,8 @@ include/quicksynth/, src/
     integer_factor  prime_field            factors of N(xi) and the factors of
                                            the cyclotomic polynomial mod p
   search_scales/                        4. which scales to search
-    scan_then_split  level_search  scan  stopping_rule  scale_bound  split
+    search  fixed_rule  model_rule  level_search
+    census  stopping_model  level_gain  time_model  scale_bound
   enumerate_lattice/                    5. every element of one scale within
     enumerator  search_region  lll         epsilon
     setup  walk
@@ -205,28 +207,30 @@ core's.
 | `kDistanceError` | 5e-16 | the final check's rounding allowance | `data_structures/distance.hpp` |
 | `kTargetUnitarity` | 1e-12 | the final distance's unitarity tolerance | `data_structures/distance.hpp` |
 | `kPrefixRadius` | 6 | prefix-ball radius for ε >= 1e-7 | `policy.hpp` |
-| `kSplitBelow` | 1e-5 | the fixed rule splits below it | `search_scales/scan_then_split.hpp` |
-| `kMaxPrefixes` | 600 | prefixes of stage 1's split | `search_scales/scan_then_split.hpp` |
-| `kDeepEpsilon` | 1e-7 | below it, deeper prefixes and larger budgets | `search_scales/scan_then_split.hpp` |
-| `kDeeperEpsilon` | 1e-8 | below it, Clifford+T splits on every coset | `search_scales/scan_then_split.hpp` |
-| `prefix_scale_for`, `split_budget_for` | 2, 3e7; below 1e-7: 3 (Clifford+T 4, 6 below 1e-8), 3e8 | stage 1's prefix scale and split budget | `search_scales/scan_then_split.cpp` |
+| `kSplitBelow` | 1e-5 | the fixed rule splits below it | `policy.hpp` |
+| `kMaxPrefixes` | 600 | prefixes of stage 1's split | `policy.hpp` |
+| `kDeepEpsilon` | 1e-7 | below it, deeper prefixes and larger budgets | `policy.hpp` |
+| `kDeeperEpsilon` | 1e-8 | below it, Clifford+T splits on every coset | `policy.hpp` |
+| `prefix_scale_for`, `split_budget_for` | 2, 3e7; below 1e-7: 3 (Clifford+T 4, 6 below 1e-8), 3e8 | stage 1's prefix scale and split budget | `policy.cpp` |
 | `kDeeperLastBudget` | 1.5e10 | last split budget, Clifford+T below 1e-8 | `policy.hpp` |
-| `kDefaultRate`, `kFastRate` | 0.3, 3 per second | the rate rule, default and `fast` | `search_scales/stopping_rule.hpp` |
-| `kFineDefaultRate`, `fine_fast_rate` | 0.3; 35 per second, 24 from 1e-5 up, 15 from 4e-8 up to 1e-7 | LevelSearch's rate, default and `fast` | `search_scales/stopping_rule.hpp` |
-| `kExtraScales`, `kPointBudget` | 2, 3e6 | scales past the first answer, points per scan walk | `search_scales/scan.hpp` |
-| `kSplitPointBudget` | 3e7 | the split's budget for ε >= 1e-7 | `search_scales/split.hpp` |
+| `kDefaultRate`, `kFastRate` | 0.3, 3 per second | the rate rule, default and `fast` | `policy.hpp` |
+| `kFineDefaultRate`, `fine_fast_rate` | 0.3; 35 per second, 24 from 1e-5 up, 15 from 4e-8 up to 1e-7 | the level search's rate, default and `fast` | `policy.hpp` |
+| `kExtraScales` | 2 | the fixed rule's scales past the first answer | `policy.hpp` |
+| `kPointBudget` | 3e6 | points per scan walk | `search_scales/search.hpp` |
+| `kSplitPointBudget` | 3e7 | the split's budget for ε >= 1e-7 | `search_scales/search.hpp` |
 | `rotation_tolerance` | 1e-2 | stage 0's off-axis allowance, in units of ε | `synthesise.hpp` (`Settings`) |
 | `kRotationSolvable`, `kRotationSolvableFast` | 256, 40 | stage 0's count rule, default and `fast` | `synthesise_rotation/rotation_search.hpp` |
 | `MIN_EPSILON`, `UNITARITY_TOLERANCE` | 1e-13, 1e-6 | Python's argument checks | `python/quicksynth/api.py` |
 
 Rates count magic states saved per second. The calibration and limit constants
-live, with the measurements behind them, in `search_scales/stopping_rule.hpp`,
-`level_search.hpp` and `split.hpp`, `enumerate_lattice/enumerator.hpp`,
+live, with the measurements behind them, in `policy.hpp`, `search_scales/time_model.hpp`,
+`stopping_model.hpp`, `level_gain.hpp`, `fixed_rule.hpp`, `level_search.hpp` and
+`search.hpp`, `enumerate_lattice/enumerator.hpp`,
 `synthesise_rotation/rotation_search.hpp` and `solve_norm_equation/*.hpp`.
 
 Three tests pin the defaults. "the defaults are the values the fixtures were
-recorded at" (`tests/cpp/search_scales/test_scan_then_split.cpp`) pins the
-scan's, the split's and the enumerator's. "the policy reaches the stage
+recorded at" (`tests/cpp/search_scales/test_search.cpp`) pins the
+stage's, the search's and the enumerator's. "the policy reaches the stage
 settings" (`tests/cpp/test_policy.cpp`) and `test_the_policy_is_read_from_the_core`
 (`tests/python/test_api.py`) pin the policy in the stages and in Python.
 
@@ -277,7 +281,7 @@ prefix sets of its scale and every shallower one, except on Clifford+T below
 
 1. polls the interrupt check and the time limit,
 2. takes the prefix ball of `split_radius` levels, from the cache or built,
-3. runs `ScanThenSplit` on the target,
+3. runs the stage's search on the target (`stage_search`, `run_search`),
 4. under `verbose`, prints `stage i/n {changes}: cost C`,
 5. writes the answer as a word with `Descent::word` and passes it to `accept`.
 
@@ -290,9 +294,10 @@ stage 2 on. A running stage always finishes.
 
 The stopping rule decides how far past its first answer a search walks. Stage 1
 runs the configured rule (`"fixed"` by default), and later stages the fixed
-rule. Stage 1 also falls back to the fixed rule where the model rule has no
-model: for a price with too many cost levels and for a target with a Clifford
-symmetry (`stopping_fallback`).
+rule. Stage 1 also falls back to the fixed rule for a price with too many cost
+levels for a model, and for a target with a Clifford symmetry
+(`stopping_fallback`). On Clifford+√T the latter then runs the level search,
+which at default settings matches the model rule's cost there in less time.
 
 On whole scales the fixed rule walks a further scale while `kScaleSaving` times
 the best cost exceeds `rate` times the scale's predicted time at
@@ -300,7 +305,7 @@ the best cost exceeds `rate` times the scale's predicted time at
 first answer. Below `split_below` the split walks `kFixedSplitScales` scales.
 
 On Clifford+√T the fixed rule searches finer levels by default, four per scale
-(`fine_levels`). LevelSearch (`level_search.hpp`) interleaves the scan and the
+(`fine_levels`). The level search (`level_search.hpp`) interleaves the scan and the
 split level by level. After the first answer, each round values the scan's next
 levels and, for each of the split's prefixes, the composite levels past its own
 last, at the expected saving minus the rate times the predicted time. A prefix
@@ -308,6 +313,9 @@ saves the gates it reaches first: those whose normal form starts with it and
 with no longer prefix of the set. The round walks the scan's best level or the
 split's batch of the `kPrefixBatch` most valuable prefixes, each to its own
 level, whichever is worth more, and stops when neither has positive value.
+The expected saving comes from the census of normal forms (`level_gain.hpp`).
+Where the price has no census (`has_stopping_model`), the fixed rule walks the
+finer levels instead.
 
 The model rule walks whole scales. Before each it asks whether the expected
 saving, from the census of normal forms, is worth `rate` times the scale's time

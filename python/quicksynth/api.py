@@ -99,7 +99,7 @@ POLICY = _Policy(
 - ``epsilon_margin``: searches run at ``epsilon - epsilon_margin``.
 - ``split_below``, ``rate``: split threshold, rate-rule factor.
 - ``fast_rate``: rate-rule factor of ``fast``.
-- ``fine_rate``, ``fine_fast_rate(epsilon)``: LevelSearch's rate on
+- ``fine_rate``, ``fine_fast_rate(epsilon)``: the level search's rate on
   Clifford+sqrt(T), by default and under ``fast`` (35; 24 from 1e-5 up, 15 from
   4e-8 up to 1e-7).
 - ``prefix_radius``, ``prefix_count``: split prefix ball.

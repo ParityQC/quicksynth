@@ -58,9 +58,9 @@ class SynthesisConfig:
       below ``POLICY.split_below`` the split walks a fixed number of composite
       scales. Later stages always use it.
     - ``"model"``: a counting model of the gates within ``epsilon`` decides
-      (``search_scales/stopping_rule.hpp``). The scan continues while the next scale's
-      expected saving is worth ``rate`` times its time, up to the integer scale
-      bound; the split picks the best-value prefix scale per composite scale.
+      (``search_scales/stopping_model.hpp``). The scan continues while the next
+      scale's expected saving is worth ``rate`` times its time, up to the integer
+      scale bound; the split picks the best-value prefix scale per composite scale.
       Clifford-symmetric targets and prices in the hundreds (model too large)
       use the fixed stopping rule."""
     fast: bool = False
@@ -68,12 +68,13 @@ class SynthesisConfig:
     second, in the scan and, under the fixed stopping rule, the split: on whole
     scales no walk past the first answer whose predicted time exceeds about 1 s at
     cost 50. Faster near a split scale's point budget, at a slightly higher cost.
-    With ``fine_levels`` LevelSearch's rate is ``POLICY.fine_fast_rate(epsilon)``."""
+    With ``fine_levels`` the level search's rate is
+    ``POLICY.fine_fast_rate(epsilon)``."""
     rate: float | None = None
     """Magic states a walk past the first answer must save per second of its
     predicted time; a positive number. Sets the trade between cost and runtime
     directly, in place of the rates of the default and of ``fast``: larger is
-    faster and dearer. It is LevelSearch's rate on Clifford+sqrt(T) (default
+    faster and dearer. It is the level search's rate on Clifford+sqrt(T) (default
     ``POLICY.fine_rate``, ``POLICY.fine_fast_rate(epsilon)`` with ``fast``) and
     the rate rule's on whole scales (``POLICY.rate``, ``POLICY.fast_rate``); a value
     tuned for one does not carry over to the other. ``fast`` still sets stage 0's

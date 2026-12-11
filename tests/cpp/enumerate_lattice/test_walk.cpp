@@ -66,12 +66,9 @@ struct Planting {
     Walks walks = Walks::direct;
 };
 
-// Whether a walk at K returned, among the elements of `det_class`, the one of direction y.
-bool returned(const Enumerator& enumerator, const WalkResult& walk, int det_class, int K,
-              const Vector4& y) {
-    const size_t n = static_cast<size_t>(enumerator.gateset().dim());
-    for (const CyclotomicMatrix& e :
-         enumerator.matrices(walk.coefficients.data(), walk.coefficients.size() / n, K, det_class))
+// Whether a walk returned the element of direction y.
+bool returned(const Enumerator::Survivors& walk, const Vector4& y) {
+    for (const CyclotomicMatrix& e : walk.elements)
         if (gap_up_to_sign(matrix_direction(e), y) < 1e-14) return true;
     return false;
 }
@@ -79,8 +76,7 @@ bool returned(const Enumerator& enumerator, const WalkResult& walk, int det_clas
 // Whether the walk at (K, sub) for V in `det_class` returns the element of direction y.
 bool returned(Enumerator& enumerator, const Unitary& V, int det_class, int K, int sub,
               const Vector4& y) {
-    return returned(enumerator, enumerator.survivors_batch({{V, det_class}}, K, 0, sub)[0],
-                    det_class, K, y);
+    return returned(enumerator.survivors_batch({{V, det_class}}, {K, sub}, 0)[0], y);
 }
 
 // A random word over `letters` with `length` letters.
@@ -194,20 +190,19 @@ void plant(const Planting& p) {
                                         for (int j = 0; j < GateSet::kDeterminantClasses; ++j)
                                             problems.push_back({matmul(P_inv, V), j});
                                     }
-                                    const std::vector<WalkResult> results =
-                                        enumerator.survivors_batch(problems, walk.K, 0, walk.sub);
-                                    CHECK(returned(enumerator,
-                                                   results[prefix * GateSet::kDeterminantClasses +
+                                    const std::vector<Enumerator::Survivors> results =
+                                        enumerator.survivors_batch(problems, {walk.K, walk.sub}, 0);
+                                    CHECK(returned(results[prefix * GateSet::kDeterminantClasses +
                                                            static_cast<size_t>(det_class)],
-                                                   det_class, walk.K, y));
+                                                   y));
                                     continue;
                                 }
                                 if (walk.built_at != walk.K) {
                                     // a fresh cache, so the set-up is built where intended
                                     Enumerator fresh(eps, g, {}, 1, {});
                                     if (walk.built_at >= 0)
-                                        fresh.survivors_batch({{V, det_class}}, walk.built_at, 0,
-                                                              walk.sub);
+                                        fresh.survivors_batch({{V, det_class}},
+                                                              {walk.built_at, walk.sub}, 0);
                                     CHECK(returned(fresh, V, det_class, walk.K, walk.sub, y));
                                     continue;
                                 }

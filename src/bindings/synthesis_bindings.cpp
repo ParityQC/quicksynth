@@ -13,6 +13,7 @@
 #include "quicksynth/policy.hpp"
 #include "quicksynth/synthesise.hpp"
 #include "quicksynth/synthesise_rotation/rotation_search.hpp"
+#include "quicksynth/search_scales/time_model.hpp"
 
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
@@ -183,7 +184,7 @@ void bind_synthesis(nb::module_& mod) {
         },
         nb::arg("gateset"), "The fixed stopping rule's reference throughput.");
     mod.def("fine_fast_rate", &fine_fast_rate, nb::arg("epsilon"),
-            "LevelSearch's rate under fast at a requested epsilon.");
+            "The level search's rate under fast at a requested epsilon.");
     bind_results(mod);
     bind_entry_points(mod);
 }
