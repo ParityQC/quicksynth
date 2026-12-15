@@ -2,7 +2,7 @@
 //
 // Part of QuickSynth, under the MIT License.
 // See <repo-root>/LICENSE.txt for license information.
-// Copyright (c) 2026 Parity Quantum Computing GmbH
+// Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC)
 // SPDX-License-Identifier: MIT
 //
 // ===----------------------------------------------------------------------===//

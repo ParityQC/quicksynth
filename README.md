@@ -1,3 +1,5 @@
+<!-- Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC) -->
+
 # QuickSynth
 
 Near-optimal synthesis of single-qubit unitaries over **Clifford+T** and

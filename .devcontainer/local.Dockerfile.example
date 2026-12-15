@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC)
+
 # Template of a developer's own layer on the shared dev image. `make
 # devcontainer` copies it to .devcontainer/local/Dockerfile, which git ignores
 # (README.md in this folder).

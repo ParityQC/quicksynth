@@ -1,3 +1,5 @@
+<!-- Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC) -->
+
 # Preliminary results
 
 These figures come from the benchmark campaign behind the paper, which is
