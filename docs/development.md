@@ -183,7 +183,7 @@ The rules:
 | `golden_scan.json`, `golden_split.json`, `golden_combined.json` | search runs | [recorded](#recorded-fixtures) |
 | `golden_words.json`, `golden_balls.json`, `golden_prefixes.json` | exact layer, balls, prefix sets | [frozen](#frozen-fixtures) |
 | `golden_synthesise.json` | end-to-end `synthesise` calls | [frozen](#frozen-fixtures) |
-| `golden_window.json` | model stopping rule | [reference](#the-stopping-rule-fixture) |
+| `golden_window.json` | census of normal forms | [reference](#the-census-fixture) |
 | `golden_rotation.json` | stage 0 on z-rotations | [reference](#the-rotation-fixture) |
 | `golden_relative_norm.json` | norm equations | [reference](#the-norm-equation-fixture) |
 | `fingerprint.json` | 444 fixed calls | [fingerprint](#the-fingerprint) |
@@ -222,14 +222,14 @@ the prefix sets and `synthesise` end to end.
   Linux x86-64 it also admits the transposed word for a target equal to its
   transpose.
 
-### The stopping-rule fixture
+### The census fixture
 
-`golden_window.json` holds the model stopping rule's values from a reference
-implementation, from the census to the one-step test on a grid of states. Its
-dynamic-programme values (`dp`) are no longer checked: the core dropped the
-programme, which never changed a decision. Nothing in it is timed. `tests/cpp/search_scales/test_census.cpp` and
-`test_stopping_model.cpp` compare the core with it. `make_window.py` rewrites it from the reference
-scripts, which are not in this repository:
+`golden_window.json` holds the census of normal forms, the integer scale bound
+and the ε-ball measure from a reference implementation of the window study.
+Nothing in it is timed. `tests/cpp/search_scales/test_census.cpp`,
+`tests/cpp/data_structures/test_su2.cpp` and `tests/python/test_counting.py` compare the core
+with it. `make_window.py`
+rewrites it from the reference scripts, which are not in this repository:
 
 ```bash
 uv run --no-sync python tests/fixtures/make_window.py REFERENCE_DIR

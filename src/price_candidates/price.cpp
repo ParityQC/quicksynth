@@ -30,7 +30,7 @@ Cost by_t_count(const Price& price, int64_t exponent) {
 }  // namespace
 
 Pricer Pricer::for_gateset(const GateSet& gateset, const Price& price) {
-    return gateset.step != 1 ? t_count(price.t) : descent(price.t, price.q);
+    return gateset.is_clifford_t() ? t_count(price.t) : descent(price.t, price.q);
 }
 
 Pricer Pricer::descent(int64_t t_cost, int64_t q_cost) {

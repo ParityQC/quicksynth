@@ -115,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--fast",
         action="store_true",
-        help="rate rule at POLICY.fast_rate (finer levels: "
+        help="rate rule at POLICY.fast_rate (finer levels on Clifford+sqrt(T): "
         "POLICY.fine_fast_rate(epsilon)): stop past the first answer sooner",
     )
     p.add_argument(
@@ -124,15 +124,15 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="R",
         help="magic states a walk past the first answer must save per second: "
-        "larger is faster and dearer (default: POLICY.fine_rate on Clifford+sqrt(T), "
-        "POLICY.fine_fast_rate(epsilon) with --fast)",
+        "larger is faster and dearer (default: POLICY.fine_rate; "
+        "POLICY.fine_fast_rate(epsilon) with --fast on Clifford+sqrt(T))",
     )
     p.add_argument(
         "--fine-levels",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="Clifford+sqrt(T): four finer levels per scale, by saving per second; "
-        "fixed stopping rule only (default: on; --no-fine-levels: whole scales)",
+        help="finer levels, by saving per second: four per scale on Clifford+sqrt(T), "
+        "two on Clifford+T (default: on; --no-fine-levels: whole scales)",
     )
     p.add_argument(
         "--no-rotation-path",

@@ -31,7 +31,7 @@ method's cost with cyclosynth's at its default deadline; pygridsynth's are
 compared with QuickSynth's.
 
 At ε = 10<sup>-7</sup> on Clifford+√T, the fast setting takes 0.069
-CPU-seconds per rotation and the default 0.46. cyclosynth at its default
+CPU-seconds per rotation and the default 0.47. cyclosynth at its default
 deadline takes 4.34, and its circuits cost 5.7% and 8.4% more. None of
 cyclosynth's measured deadlines reaches the mean cost of either setting.
 

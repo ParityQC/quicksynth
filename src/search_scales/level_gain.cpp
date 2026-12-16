@@ -9,63 +9,15 @@
 
 #include "quicksynth/search_scales/level_gain.hpp"
 
-#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/data_structures/su2.hpp"
-#include "quicksynth/support/lru.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <map>
-#include <mutex>
-#include <optional>
 #include <tuple>
 #include <utility>
 
 namespace quicksynth {
-
-namespace {
-
-using LevelCounts = std::vector<std::vector<double>>;
-
-// Census by level to scale `kmax`, cumulative over levels and costs: [l][c] counts
-// the gates of level <= l and cost <= c (with `first_syllable`, the remainders that
-// start with a connector and that syllable type). Cached (LRU of 24); thread-safe.
-std::shared_ptr<const LevelCounts> level_counts(const GateSet& gateset, const Price& price,
-                                                int kmax,
-                                                std::optional<int> first_syllable = std::nullopt) {
-    using Key = std::tuple<int, int64_t, int64_t, int, int>;
-    static std::mutex mutex;
-    static Lru<Key, std::shared_ptr<const LevelCounts>> cache(24);
-    const Key key{gateset.step, price.t, gateset.step == 1 ? price.q : 1, kmax,
-                  first_syllable.value_or(-1)};
-    std::lock_guard<std::mutex> lock(mutex);
-    if (auto* hit = cache.find(key)) return *hit;
-    const Census census(gateset, price, kmax, CensusDepth::level, first_syllable);
-    const size_t costs = static_cast<size_t>(census.cost_cap()) + 1;
-    auto counts = std::make_shared<LevelCounts>(static_cast<size_t>(census.depths()),
-                                                std::vector<double>(costs, 0.0));
-    for (int l = 0; l < census.depths(); ++l) {
-        std::vector<double>& row = (*counts)[static_cast<size_t>(l)];
-        double below = 0.0;  // this level, cost <= c
-        for (size_t c = 0; c < costs; ++c) {
-            below += census.count(l, static_cast<int64_t>(c));
-            row[c] = below + (l > 0 ? (*counts)[static_cast<size_t>(l) - 1][c] : 0.0);
-        }
-    }
-    cache.put(key, counts);
-    return counts;
-}
-
-// Gates of levels (lo, hi] and cost <= c in cumulative `counts`.
-double count_range(const LevelCounts& counts, int lo, int hi, size_t c) {
-    hi = std::min(hi, static_cast<int>(counts.size()) - 1);
-    if (lo >= hi) return 0.0;
-    const double below = lo >= 0 ? counts[static_cast<size_t>(lo)][c] : 0.0;
-    return counts[static_cast<size_t>(hi)][c] - below;
-}
-
-}  // namespace
 
 CensusGain::CensusGain(const GateSet& gateset, const Price& price, double epsilon, int start,
                        const PrefixSet* split)
@@ -75,7 +27,7 @@ CensusGain::CensusGain(const GateSet& gateset, const Price& price, double epsilo
     const int kmax = start + model_span(gateset);
     for (size_t type = 0; type < 2; ++type)
         remainder_counts_[type] = level_counts(gateset, price, kmax, static_cast<int>(type));
-    const bool sqrt_t = gateset.step == 1;
+    const bool sqrt_t = gateset.is_clifford_sqrt_t();
     offset_ = (sqrt_t ? 4 : 2) * split->scale;
     std::map<std::tuple<int64_t, int, bool, bool>, int> shapes;
     for (const auto& prefix : split->prefixes) {
@@ -105,15 +57,6 @@ double CensusGain::reached(const Prefix& p, int lo, int hi, size_t c) const {
     return mu_ * n;
 }
 
-template <class Intensity>
-double CensusGain::saving(int64_t best, const Intensity& at) const {
-    const size_t last = counts_->front().size() - 1;
-    double total = 0.0;
-    for (int64_t c = 0; c < best; ++c)
-        total -= std::expm1(-at(std::min(static_cast<size_t>(c), last)));
-    return total;
-}
-
 double CensusGain::scan(int cov, int a, const std::vector<int>& depths, int64_t best) const {
     // prefixes of one shape at one depth reach the same gates: (shape, depth) ->
     // (a prefix, their number)
@@ -123,7 +66,8 @@ double CensusGain::scan(int cov, int a, const std::vector<int>& depths, int64_t 
         prefix = &prefixes_[i];
         ++count;
     }
-    return saving(best, [&](size_t c) {
+    return expected_saving(best, cost_cap(), [&](int64_t cost) {
+        const size_t c = static_cast<size_t>(cost);
         double v = intensity(cov, a, c);
         // less the gates P R the prefixes reached: level(R) <= depth - L k
         for (const auto& [key, group] : alike) {
@@ -136,7 +80,8 @@ double CensusGain::scan(int cov, int a, const std::vector<int>& depths, int64_t 
 }
 
 double CensusGain::split(int cov, const std::vector<PrefixWalk>& walks, int64_t best) const {
-    return saving(best, [&](size_t c) {
+    return expected_saving(best, cost_cap(), [&](int64_t cost) {
+        const size_t c = static_cast<size_t>(cost);
         double v = 0.0;
         // remainders the walk newly reaches whose U lies past the scan's levels
         for (const PrefixWalk& w : walks) {

@@ -1,5 +1,5 @@
 {
- "source": "paper figures-v3 2c27842 (figures-v4-final), campaign_v3; QuickSynth re-run on the final stack (quicksynth bench-stack ff60321 = main 5382d33 + leaf-test-order + cap-double-double), 26 Nov 2026; baselines from their earlier records; Clifford+sqrt(T) QuickSynth re-run on feature/precision-rate (6c20703 + the issue #19 patch) on an Apple M2, 30 Nov 2026, the fast setting from 1e-5 up again on 1 Dec 2026 with its rate 24 there: costs measured, times the recorded ones scaled by its CPU time over main bd3f82b's on the same targets and machine; the Clifford+sqrt(T) workload columns keep the earlier record",
+ "source": "paper figures-v3 2c27842 (figures-v4-final), campaign_v3; QuickSynth re-run on the final stack (quicksynth bench-stack ff60321 = main 5382d33 + leaf-test-order + cap-double-double), 26 Nov 2026; baselines from their earlier records; QuickSynth re-run at 9206d5d (PR #25) on an Apple M2, 9 Dec 2026, except the Clifford+sqrt(T) sweep, re-run on feature/precision-rate (6c20703 + the issue #19 patch) on the same machine, 30 Nov 2026, the fast setting from 1e-5 up again on 1 Dec 2026 with its rate 24 there: costs measured, times the recorded ones scaled by its CPU time over main bd3f82b's on the same targets and machine",
  "compile": [
   {
    "gate_set": "clifford_t",
@@ -10,7 +10,7 @@
    "bound": 63.8726,
    "points": {
     "quicksynth": {
-     "hours": 4.66458,
+     "hours": 4.12517,
      "cost": 64.44,
      "se": 0.179404,
      "percent": 0.0
@@ -42,7 +42,7 @@
    "bound": null,
    "points": {
     "quicksynth": {
-     "hours": 0.00051871,
+     "hours": 0.00051957,
      "cost": 70.0909,
      "se": 0.0,
      "percent": -0.1942
@@ -76,7 +76,7 @@
    "bound": null,
    "points": {
     "quicksynth": {
-     "hours": 0.100339,
+     "hours": 0.10085,
      "cost": 64.194,
      "se": 0.152379,
      "percent": -0.2719
@@ -110,7 +110,7 @@
    "bound": null,
    "points": {
     "quicksynth": {
-     "hours": 0.502961,
+     "hours": 0.503662,
      "cost": 70.2523,
      "se": 0.137032,
      "percent": -0.3385
@@ -144,7 +144,7 @@
    "bound": 47.2016,
    "points": {
     "quicksynth": {
-     "hours": 128.858,
+     "hours": 131.158,
      "cost": 48.99,
      "se": 0.173784,
      "percent": -7.757
@@ -156,7 +156,7 @@
      "percent": 0.0
     },
     "quicksynth_fast": {
-     "hours": 19.0385,
+     "hours": 19.1631,
      "cost": 50.26,
      "se": 0.226355,
      "percent": -5.366
@@ -203,13 +203,13 @@
    "bound": null,
    "points": {
     "quicksynth": {
-     "hours": 0.0171643,
+     "hours": 0.017054,
      "cost": 52.3068,
      "se": 0.0,
      "percent": -2.819
     },
     "quicksynth_fast": {
-     "hours": 0.00677358,
+     "hours": 0.00677689,
      "cost": 53.1364,
      "se": 0.0,
      "percent": -1.277
@@ -237,13 +237,13 @@
    "bound": null,
    "points": {
     "quicksynth": {
-     "hours": 3.395,
+     "hours": 3.39343,
      "cost": 47.87,
      "se": 0.117998,
      "percent": -3.729
     },
     "quicksynth_fast": {
-     "hours": 0.888218,
+     "hours": 0.89148,
      "cost": 48.606,
      "se": 0.135501,
      "percent": -2.248
@@ -271,13 +271,13 @@
    "bound": null,
    "points": {
     "quicksynth": {
-     "hours": 16.9266,
+     "hours": 16.7592,
      "cost": 52.2216,
      "se": 0.126604,
      "percent": -3.559
     },
     "quicksynth_fast": {
-     "hours": 6.68908,
+     "hours": 6.73541,
      "cost": 53.25,
      "se": 0.159158,
      "percent": -1.66
@@ -3536,225 +3536,225 @@
     "quicksynth": [
      {
       "epsilon": 0.001,
-      "above_bound": 0.6003,
+      "above_bound": 0.6,
       "se": 0.253,
-      "cpu_seconds": 0.0002349
+      "cpu_seconds": 0.00024126
      },
      {
       "epsilon": 0.000681292,
       "above_bound": 0.122,
       "se": 0.328,
-      "cpu_seconds": 0.0002411
+      "cpu_seconds": 0.000247235
      },
      {
       "epsilon": 0.000464159,
-      "above_bound": 0.5906,
+      "above_bound": 0.591,
       "se": 0.286,
-      "cpu_seconds": 0.0002588
+      "cpu_seconds": 0.000267239
      },
      {
       "epsilon": 0.000316228,
-      "above_bound": 0.6626,
+      "above_bound": 0.663,
       "se": 0.255,
-      "cpu_seconds": 0.000277
+      "cpu_seconds": 0.000279328
      },
      {
       "epsilon": 0.000215443,
-      "above_bound": 0.5374,
+      "above_bound": 0.537,
       "se": 0.269,
-      "cpu_seconds": 0.0002984
+      "cpu_seconds": 0.000300874
      },
      {
       "epsilon": 0.00014678,
-      "above_bound": 0.5101,
+      "above_bound": 0.51,
       "se": 0.285,
-      "cpu_seconds": 0.0003147
+      "cpu_seconds": 0.000316175
      },
      {
       "epsilon": 0.0001,
       "above_bound": 0.375,
       "se": 0.311,
-      "cpu_seconds": 0.0003378
+      "cpu_seconds": 0.000336417
      },
      {
       "epsilon": 6.81292e-05,
-      "above_bound": 0.5031,
+      "above_bound": 0.503,
       "se": 0.385,
-      "cpu_seconds": 0.0004186
+      "cpu_seconds": 0.000387148
      },
      {
       "epsilon": 4.64159e-05,
-      "above_bound": 0.8549,
+      "above_bound": 0.855,
       "se": 0.295,
-      "cpu_seconds": 0.0005279
+      "cpu_seconds": 0.000472229
      },
      {
       "epsilon": 3.16228e-05,
-      "above_bound": 0.7375,
+      "above_bound": 0.737,
       "se": 0.323,
-      "cpu_seconds": 0.0005683
+      "cpu_seconds": 0.000554582
      },
      {
       "epsilon": 2.15443e-05,
       "above_bound": 1.069,
       "se": 0.258,
-      "cpu_seconds": 0.0007541
+      "cpu_seconds": 0.000732245
      },
      {
       "epsilon": 1.4678e-05,
       "above_bound": 1.125,
       "se": 0.268,
-      "cpu_seconds": 0.0009533
+      "cpu_seconds": 0.000803707
      },
      {
       "epsilon": 1e-05,
       "above_bound": 1.075,
       "se": 0.215,
-      "cpu_seconds": 0.0007171
+      "cpu_seconds": 0.000702642
      },
      {
       "epsilon": 6.81292e-06,
       "above_bound": 0.735,
       "se": 0.247,
-      "cpu_seconds": 0.001255
+      "cpu_seconds": 0.000956825
      },
      {
       "epsilon": 4.64159e-06,
-      "above_bound": 0.4702,
+      "above_bound": 0.47,
       "se": 0.274,
-      "cpu_seconds": 0.001152
+      "cpu_seconds": 0.00112871
      },
      {
       "epsilon": 3.16228e-06,
-      "above_bound": 0.06298,
+      "above_bound": 0.063,
       "se": 0.325,
-      "cpu_seconds": 0.00159
+      "cpu_seconds": 0.00131496
      },
      {
       "epsilon": 2.15443e-06,
-      "above_bound": 0.2012,
+      "above_bound": 0.201,
       "se": 0.382,
-      "cpu_seconds": 0.003279
+      "cpu_seconds": 0.00260058
      },
      {
       "epsilon": 1.4678e-06,
-      "above_bound": 0.5658,
+      "above_bound": 0.566,
       "se": 0.322,
-      "cpu_seconds": 0.002084
+      "cpu_seconds": 0.00188045
      },
      {
       "epsilon": 1e-06,
       "above_bound": 0.801,
       "se": 0.268,
-      "cpu_seconds": 0.003494
+      "cpu_seconds": 0.00345975
      },
      {
       "epsilon": 6.81292e-07,
-      "above_bound": 0.8926,
+      "above_bound": 0.893,
       "se": 0.221,
-      "cpu_seconds": 0.006851
+      "cpu_seconds": 0.0062854
      },
      {
       "epsilon": 4.64159e-07,
-      "above_bound": 0.6865,
+      "above_bound": 0.687,
       "se": 0.29,
-      "cpu_seconds": 0.01334
+      "cpu_seconds": 0.0113591
      },
      {
       "epsilon": 3.16228e-07,
-      "above_bound": 0.5891,
+      "above_bound": 0.589,
       "se": 0.349,
-      "cpu_seconds": 0.007768
+      "cpu_seconds": 0.00624655
      },
      {
       "epsilon": 2.15443e-07,
-      "above_bound": 0.6842,
+      "above_bound": 0.684,
       "se": 0.328,
-      "cpu_seconds": 0.01203
+      "cpu_seconds": 0.00966605
      },
      {
       "epsilon": 1.4678e-07,
-      "above_bound": 0.8326,
+      "above_bound": 0.833,
       "se": 0.261,
-      "cpu_seconds": 0.01444
+      "cpu_seconds": 0.0141847
      },
      {
       "epsilon": 1e-07,
-      "above_bound": 0.7274,
+      "above_bound": 0.727,
       "se": 0.284,
-      "cpu_seconds": 0.01721
+      "cpu_seconds": 0.0155328
      },
      {
       "epsilon": 6.81292e-08,
       "above_bound": 0.526,
       "se": 0.318,
-      "cpu_seconds": 0.02058
+      "cpu_seconds": 0.021089
      },
      {
       "epsilon": 4.64159e-08,
-      "above_bound": 0.2288,
-      "se": 0.352,
-      "cpu_seconds": 0.02579
+      "above_bound": 0.204,
+      "se": 0.35,
+      "cpu_seconds": 0.0113057
      },
      {
       "epsilon": 3.16228e-08,
-      "above_bound": 0.4908,
+      "above_bound": 0.491,
       "se": 0.281,
-      "cpu_seconds": 0.02714
+      "cpu_seconds": 0.0274179
      },
      {
       "epsilon": 2.15443e-08,
       "above_bound": 0.343,
       "se": 0.284,
-      "cpu_seconds": 0.03713
+      "cpu_seconds": 0.0252628
      },
      {
       "epsilon": 1.4678e-08,
-      "above_bound": 0.4503,
+      "above_bound": 0.45,
       "se": 0.277,
-      "cpu_seconds": 0.04732
+      "cpu_seconds": 0.03275
      },
      {
       "epsilon": 1e-08,
       "above_bound": 1.029,
       "se": 0.28,
-      "cpu_seconds": 0.07007
+      "cpu_seconds": 0.0584548
      },
      {
       "epsilon": 6.81292e-09,
-      "above_bound": 0.6103,
+      "above_bound": 0.61,
       "se": 0.252,
-      "cpu_seconds": 0.932
+      "cpu_seconds": 0.247651
      },
      {
       "epsilon": 4.64159e-09,
-      "above_bound": 0.1971,
+      "above_bound": 0.197,
       "se": 0.207,
-      "cpu_seconds": 1.095
+      "cpu_seconds": 0.309052
      },
      {
       "epsilon": 3.16228e-09,
-      "above_bound": 0.04321,
-      "se": 0.268,
-      "cpu_seconds": 1.346
+      "above_bound": 0.018,
+      "se": 0.26,
+      "cpu_seconds": 0.353348
      },
      {
       "epsilon": 2.15443e-09,
-      "above_bound": 0.4277,
-      "se": 0.341,
-      "cpu_seconds": 6.823
+      "above_bound": 0.378,
+      "se": 0.336,
+      "cpu_seconds": 0.773734
      },
      {
       "epsilon": 1.4678e-09,
-      "above_bound": 0.7191,
+      "above_bound": 0.719,
       "se": 0.26,
-      "cpu_seconds": 10.93
+      "cpu_seconds": 5.90996
      },
      {
       "epsilon": 1e-09,
-      "above_bound": 0.5821,
+      "above_bound": 0.582,
       "se": 0.284,
-      "cpu_seconds": 14.76
+      "cpu_seconds": 4.54301
      }
     ],
     "pygridsynth": [

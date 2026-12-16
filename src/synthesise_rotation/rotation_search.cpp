@@ -33,7 +33,7 @@ namespace {
 // (2/3) eps^3 R^2 times the conjugate disks over the covolume, halved for
 // "new" (test_rotation_body.cpp checks both against counts).
 double expected_points(const GateSet& gateset, double epsilon, int level) {
-    const double per_level = gateset.step == 1 ? std::pow(M_PI, 3) / 768 : M_PI / 12;
+    const double per_level = gateset.is_clifford_sqrt_t() ? std::pow(M_PI, 3) / 768 : M_PI / 12;
     return per_level * epsilon * epsilon * epsilon * std::ldexp(1.0, level);
 }
 
@@ -58,7 +58,7 @@ int64_t checked_int64(__int128 x) {
 int64_t level_bound(const GateSet& gateset, const Price& price, int l, int j) {
     const int L = gateset.degree() / 2;
     const int64_t scale = integer_scale_bound(gateset, price, (l + L - 1) / L);
-    if (gateset.step == 1) return scale;
+    if (gateset.is_clifford_sqrt_t()) return scale;
     int t_count = std::max(l - 2, 0);
     if ((t_count - j) % 2 != 0) ++t_count;
     return std::max(scale, price.t * t_count);
@@ -291,7 +291,8 @@ RotationSearch::Result RotationSearch::run(const Unitary& D, double epsilon) con
         throw std::invalid_argument("RotationSearch: the target is not diagonal");
     if (!(epsilon > 0 && epsilon < 1))
         throw std::invalid_argument("RotationSearch: epsilon outside (0, 1)");
-    if (gateset_.step == 1) return Search<8>(gateset_, price_, settings_, D, epsilon).run();
+    if (gateset_.is_clifford_sqrt_t())
+        return Search<8>(gateset_, price_, settings_, D, epsilon).run();
     return Search<4>(gateset_, price_, settings_, D, epsilon).run();
 }
 

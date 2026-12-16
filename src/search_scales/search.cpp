@@ -9,9 +9,9 @@
 
 #include "quicksynth/search_scales/search.hpp"
 
+#include "quicksynth/search_scales/census.hpp"
 #include "quicksynth/search_scales/fixed_rule.hpp"
 #include "quicksynth/search_scales/level_search.hpp"
-#include "quicksynth/search_scales/model_rule.hpp"
 #include "quicksynth/search_scales/scale_bound.hpp"
 #include "quicksynth/support/clock.hpp"
 
@@ -65,12 +65,9 @@ Search::Search(SearchSettings settings, const Unitary& V, ScanProgress progress)
       scan_enumerator_(settings_.epsilon, settings_.gateset, settings_.price, settings_.threads,
                        Enumerator::Settings{}),
       pricer_(Pricer::for_gateset(settings_.gateset, settings_.price)) {
-    // the model rule and the level search price their walks with the census
-    if (!has_stopping_model(settings_.gateset, settings_.price, scan_enumerator_.first_scale()))
+    // the level search prices its walks with the census
+    if (!has_census(settings_.gateset, settings_.price, scan_enumerator_.first_scale()))
         settings_.rule = SearchRule::fixed;
-    if (settings_.rule == SearchRule::model)
-        model_ = stopping_model(settings_.gateset, settings_.price, settings_.epsilon,
-                                scan_enumerator_.first_scale());
     prepare_split();
 }
 
@@ -126,12 +123,13 @@ void Search::walk_scan(int l) {
     }
 }
 
-double Search::scan_bound(int K) const {
-    return static_cast<double>(integer_scale_bound(settings_.gateset, settings_.price, K));
+double Search::scan_bound(int l) const {
+    return static_cast<double>(
+        integer_level_bound(settings_.gateset, settings_.price, l, settings_.levels));
 }
 
-bool Search::stop_scan_at(int K) {
-    const double bound = scan_bound(K);
+bool Search::stop_scan_at(int l) {
+    const double bound = scan_bound(l);
     if (scan_.best && bound >= static_cast<double>(scan_.best->cost.value)) {
         scan_.certified = true;
         return true;
@@ -144,13 +142,15 @@ bool Search::stop_scan_at(int K) {
 }
 
 void Search::conclude_scan() {
-    if (!scan_.last_full_scale) return;
-    const double bound_next = scan_bound(*scan_.last_full_scale + 1);
-    if (!scan_.best) {
+    if (!scan_.last_level) return;
+    const double bound_next = scan_bound(*scan_.last_level + 1);
+    // the search's answer: the split's where it is cheaper
+    const std::optional<int64_t> answer = best_cost();
+    if (!answer) {
         scan_.lower_bound = bound_next;
         return;
     }
-    const double best = static_cast<double>(scan_.best->cost.value);
+    const double best = static_cast<double>(*answer);
     scan_.lower_bound = std::min(best, bound_next);
     scan_.certified = scan_.certified || bound_next >= best;
 }
@@ -270,27 +270,18 @@ std::vector<size_t> first_prefixes(size_t n) {
     return out;
 }
 
-void scan(Search& search) {
-    if (search.settings().rule == SearchRule::model)
-        scan_model(search);
-    else
-        scan_fixed(search);
-}
+void scan(Search& search) { scan_fixed(search); }
 
 bool split_wanted(const Search& search) {
     const SearchSettings& s = search.settings();
     const ScanState& scanned = search.scan();
     if (scanned.certified || scanned.incumbent_reached) return false;
-    return s.rule == SearchRule::model || !scanned.best || s.epsilon < s.split.below;
+    return !scanned.best || s.epsilon < s.split.below;
 }
 
 void split(Search& search) {
     search.start_split();
-    const SearchSettings& s = search.settings();
-    if (s.rule == SearchRule::model)
-        split_model(search, s.epsilon < s.split.below);
-    else
-        split_fixed(search);
+    split_fixed(search);
 }
 
 SearchResult run_search(const SearchSettings& settings, const Unitary& V, ScanProgress progress) {

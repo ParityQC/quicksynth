@@ -25,6 +25,10 @@ TEST_CASE("the generator determines the gate set") {
     CHECK(clifford_t.places == std::vector<int>{1, 3});
     CHECK(sqrt_t.step == 1);
     CHECK(clifford_t.step == 2);
+    CHECK(sqrt_t.is_clifford_sqrt_t());
+    CHECK_FALSE(sqrt_t.is_clifford_t());
+    CHECK(clifford_t.is_clifford_t());
+    CHECK_FALSE(clifford_t.is_clifford_sqrt_t());
     CHECK(GateSet::kDeterminantClasses == 2);
     for (const GateSet& g : {sqrt_t, clifford_t}) {
         CHECK(2 * g.num_places() == g.degree());
