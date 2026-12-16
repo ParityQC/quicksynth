@@ -77,7 +77,8 @@ def test_clifford_t_below_1e_4_is_answered_and_bounded() -> None:
     # the level search stops where walking on costs more time than it saves, here
     # with its bound one T below the answer
     r = sq.synthesise(U, 1e-6, gateset="clifford_t")
-    assert r.distance <= 1e-6 and r.n_q == 0 and r.cost - r.search["lower_bound"] <= 1
+    assert r.distance <= 1e-6 and r.n_q == 0 and r.search is not None
+    assert r.cost - r.search["lower_bound"] <= 1
 
 
 def _u3(theta: float, phi: float, lam: float) -> np.ndarray:

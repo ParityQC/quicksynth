@@ -222,9 +222,7 @@ TEST_CASE("finer levels are on unless fine_levels is false") {
     // Clifford+T walks finer levels under its level search, the default, and whole scales
     // under its fixed rule: with fine_levels or level_search false, or without a census
     const auto rule = [](const StageSettings& stage) {
-        return Search(stage_search(stage, 1e-6, nullptr), calibration_targets()[0])
-            .settings()
-            .rule;
+        return Search(stage_search(stage, 1e-6, nullptr), calibration_targets()[0]).settings().rule;
     };
     for (const bool fast : {false, true})
         for (const std::optional<bool> f : {std::optional<bool>{}, std::optional<bool>{true}}) {
