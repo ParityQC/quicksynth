@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC)
+
 // Template of a developer's own dev container config. `make devcontainer`
 // copies it to .devcontainer/local/devcontainer.json, which git ignores, so
 // edit that copy freely (README.md in this folder).

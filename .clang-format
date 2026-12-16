@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC)
+
 BasedOnStyle: Google
 ColumnLimit: 100
 IndentWidth: 4

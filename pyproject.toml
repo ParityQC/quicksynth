@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC)
+
 [build-system]
 requires = ["scikit-build-core>=0.10", "nanobind>=2.4"]
 build-backend = "scikit_build_core.build"

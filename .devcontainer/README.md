@@ -1,3 +1,5 @@
+<!-- Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC) -->
+
 # Dev container
 
 "Reopen in Container" works without any setup: it uses the shared

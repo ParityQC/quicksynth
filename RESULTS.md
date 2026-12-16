@@ -1,3 +1,5 @@
+<!-- Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC) -->
+
 # Preliminary results
 
 These figures come from the benchmark campaign behind the paper, which is
@@ -46,9 +48,9 @@ targets.
 * **(e):** Clifford+T priced by the T-count.
 
 Black squares are the mean certified optimum of the same targets, where an
-exhaustive search certifies all of them. The fast setting is faster than
+exhaustive search certifies all of them. Both settings are faster than
 cyclosynth at all 31 precisions at each of the four prices, and the default
-setting is cheaper at each of them.
+setting is also cheaper at each of them.
 
 ## Growth of the cost ball and the lower bound
 

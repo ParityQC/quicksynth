@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Parity Quantum Computing GmbH
+# Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC)
 # SPDX-License-Identifier: MIT
 
 # Shared dev image for quicksynth: Python 3.12, uv and a C++ toolchain. It is
