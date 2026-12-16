@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC)
+
 name: Docs
 
 # Builds the documentation site (docs/conf.py) on every pull request and

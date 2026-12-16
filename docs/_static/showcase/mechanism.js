@@ -1,4 +1,4 @@
-/* Copyright (c) 2026 Parity Quantum Computing GmbH
+/* Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC)
    SPDX-License-Identifier: MIT */
 
 /* Algorithm (docs/algorithm.md): the Bloch-sphere picture of the circuits

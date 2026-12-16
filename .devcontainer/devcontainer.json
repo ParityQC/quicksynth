@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC)
+
 // Shared dev container config: "Reopen in Container" uses it as is. For
 // personal settings, `make devcontainer` creates .devcontainer/local/, which
 // git ignores, and VS Code then offers both configs (README.md in this folder).

@@ -1,3 +1,5 @@
+<!-- Copyright (C) 2026 Parity Quantum Computing GmbH (ParityQC) -->
+
 # QuickSynth
 
 Near-optimal synthesis of single-qubit unitaries over **Clifford+T** and
@@ -149,3 +151,7 @@ MIT; see `LICENSE.txt`.
 The extension module compiles in nanobind (BSD 3-Clause) and the
 tsl::robin_map it includes (MIT). Each wheel carries their license texts in its
 metadata directory under `licenses/bundled/`.
+
+
+## Keywords
+ParityQC, Single Qubit Unitary Synthesis, Exact Synthesis, sqrtT, Clifford hierarchy, lattice enumeration
